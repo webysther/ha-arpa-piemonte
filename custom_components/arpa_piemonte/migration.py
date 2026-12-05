@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import inspect
 from types import MappingProxyType
-from typing import Final
+from typing import Final, TypedDict
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 
 from .const import (
     CONF_MUNICIPALITY_CODE,
@@ -37,6 +36,18 @@ MOVES_A_DEVICE_AT_ONCE: Final = (
 Home Assistant 2026.8 and newer. Before, a device can belong to several
 entries: it is added to the new entry, then removed from the old one.
 """
+
+
+class DeviceDisabling(TypedDict, total=False):
+    """The ``disabled_by`` of a device to move, present only when it changes.
+
+    An optional keyword instead of the sentinel of Home Assistant, whose names
+    changed in 2026.12 (``Undefined``, the old ones deprecated): it works with
+    every version. Passing the current value is no "unchanged": on a move,
+    Home Assistant checks an explicit ``disabled_by`` against the new entry.
+    """
+
+    disabled_by: dr.DeviceEntryDisabler
 
 
 async def async_migrate_integration(hass: HomeAssistant) -> None:
@@ -140,13 +151,13 @@ def _move_station(
         )
     if device is None:
         return
-    device_disabled_by: dr.DeviceEntryDisabler | UndefinedType = UNDEFINED
+    disabling: DeviceDisabling = {}
     if keep_disabled and device.disabled_by is dr.DeviceEntryDisabler.CONFIG_ENTRY:
-        device_disabled_by = dr.DeviceEntryDisabler.USER
+        disabling["disabled_by"] = dr.DeviceEntryDisabler.USER
     if MOVES_A_DEVICE_AT_ONCE:
         device_registry.async_update_device(
             device.id,
-            disabled_by=device_disabled_by,
+            **disabling,
             new_config_entry_id=municipality.entry_id,
             new_config_subentry_id=subentry.subentry_id,
         )
@@ -154,10 +165,8 @@ def _move_station(
         _move_device_to_another_entry(
             device_registry, device.id, entry, municipality, subentry
         )
-        if device_disabled_by is not UNDEFINED:
-            device_registry.async_update_device(
-                device.id, disabled_by=device_disabled_by
-            )
+        if disabling:
+            device_registry.async_update_device(device.id, **disabling)
 
 
 def _move_device_to_another_entry(  # pragma: no cover - before 2026.8

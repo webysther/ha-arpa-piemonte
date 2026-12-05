@@ -6,6 +6,12 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Home Assistant 2026.12 no longer warns that Arpa Piemonte uses the
+  deprecated `UNDEFINED` and `UndefinedType`, which Home Assistant 2027.12
+  removes.
+
 ## [2026.11.3] - 2026-11-26
 
 ### Added
