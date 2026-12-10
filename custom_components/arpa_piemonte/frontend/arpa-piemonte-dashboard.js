@@ -1138,10 +1138,10 @@ export const HIDDEN_NOT_EVALUATED = ["avalanche"];
 const EARTHQUAKE_ZOOM = 8;
 
 /**
- * The shape of the map of the earthquakes where no grid gives it its height,
- * in the stack of the column of today: twice as wide as high, about the 4 rows
- * (4 × 56 px + 3 × 8 px) of the map card in a section, on a column of the view
- * of 450 to 500 px.
+ * The shape of the map of the earthquakes: twice as wide as high, about the 4
+ * rows (4 × 56 px + 3 × 8 px) the map card takes in a section, on a column of
+ * the view of 450 to 500 px. In a stack or a conditional card no grid gives it
+ * its height, and the map is square without it.
  */
 const EARTHQUAKE_MAP_ASPECT_RATIO = "2:1";
 
@@ -1246,11 +1246,12 @@ export function riskDayColumn(hass, risks, day, others = []) {
  *
  * @param {Hass} hass
  * @param {Risks} risks
+ * @param {Card[]} [screen] The conditions of the screen of the section.
  * @returns {Card[]}
  */
-export function riskDayColumns(hass, risks) {
+export function riskDayColumns(hass, risks, screen) {
   const [today, tomorrow] = DAYS;
-  const earthquakes = earthquakeCards(hass, risks);
+  const earthquakes = earthquakeCards(hass, risks, screen);
   const todayColumn = riskDayColumn(hass, risks, today, earthquakes);
   return [
     ...todayColumn,
@@ -1260,15 +1261,35 @@ export function riskDayColumns(hass, risks) {
 }
 
 /**
+ * Return a card that Home Assistant builds only while the conditions of a
+ * screen hold, in a conditional card; the card itself without conditions.
+ * Hidden by its visibility, or by that of its section, a card is built all
+ * the same: a map would build its map, its tiles and its history.
+ *
+ * @param {Card[] | undefined} conditions
+ * @param {Card} card
+ * @returns {Card}
+ */
+function builtOnlyOn(conditions, card) {
+  if (!conditions) {
+    return card;
+  }
+  const { grid_options, ...inner } = card;
+  return { type: "conditional", conditions, card: inner, grid_options };
+}
+
+/**
  * Return the cards of the earthquakes near a municipality: their number, as
  * wide as the other risks and green without any, and a map of those within
  * the radius, each marked with its magnitude.
  *
  * @param {Hass} hass
  * @param {Risks} risks
+ * @param {Card[]} [screen] The conditions of the screen of the section: the map
+ *   is built only while they hold.
  * @returns {Card[]}
  */
-export function earthquakeCards(hass, risks) {
+export function earthquakeCards(hass, risks, screen) {
   const count = risks.entity("sensor", "nearby_earthquakes");
   const earthquakes = risks.entities("geo_location", "earthquake");
   return [
@@ -1281,7 +1302,7 @@ export function earthquakeCards(hass, risks) {
       : []),
     ...(earthquakes.length
       ? [
-          {
+          builtOnlyOn(screen, {
             type: "map",
             entities: earthquakes.map((entity) => ({
               entity,
@@ -1292,10 +1313,8 @@ export function earthquakeCards(hass, risks) {
             default_zoom: EARTHQUAKE_ZOOM,
             // Across the section, in one column of the view or two
             grid_options: { columns: "full" },
-            // In the column of today, a stack, as low as the map of the
-            // sections, whose grid gives it 4 rows; square without it
             aspect_ratio: EARTHQUAKE_MAP_ASPECT_RATIO,
-          },
+          }),
         ]
       : []),
   ];
@@ -1312,9 +1331,10 @@ export function earthquakeCards(hass, risks) {
  * @param {Risks} risks
  * @param {boolean} [wide] Whether it takes two columns of the view: each day in one,
  *   the earthquakes with today.
+ * @param {Card[]} [screen] The conditions of the screen it is shown on.
  * @returns {Section}
  */
-export function risksSection(hass, risks, wide = false) {
+export function risksSection(hass, risks, wide = false, screen = undefined) {
   /** @param {string} key */
   const sensor = (key) => risks.entity("sensor", key);
   /**
@@ -1349,10 +1369,10 @@ export function risksSection(hass, risks, wide = false) {
       ...colored("current_danger", ALERT_COLORS),
       ...colored("operational_phase", PHASE_COLORS),
       ...(wide
-        ? riskDayColumns(hass, risks)
+        ? riskDayColumns(hass, risks, screen)
         : [
             ...DAYS.flatMap((day) => riskDayCards(hass, risks, day)),
-            ...earthquakeCards(hass, risks),
+            ...earthquakeCards(hass, risks, screen),
           ]),
     ],
   };
@@ -1376,8 +1396,8 @@ const MAX_VIEW_COLUMNS = 4;
 export function risksSections(hass, risks) {
   const { on, off } = screenConditions(ULTRA_WIDE_SCREEN);
   return [
-    { ...risksSection(hass, risks, true), column_span: 2, visibility: on },
-    { ...risksSection(hass, risks), visibility: off },
+    { ...risksSection(hass, risks, true, on), column_span: 2, visibility: on },
+    { ...risksSection(hass, risks, false, off), visibility: off },
   ];
 }
 

@@ -25,6 +25,7 @@ import {
   riskDayColumn,
   riskDayColumns,
   risksSection,
+  risksSections,
   slugify,
   stationCode,
   stationSection,
@@ -626,6 +627,25 @@ describe("other risks", () => {
       aspect_ratio: "2:1",
     });
     assert.equal(risksOfVinadio().cards.at(-1).type, "map");
+  });
+
+  it("build their map only on the screen of its section, as hidden cards are built", () => {
+    const hass = homeAssistant();
+    const [wide, narrow] = risksSections(hass, risksIn(hass, "vinadio_risks"));
+    const [today] = wide.cards.filter((card) => card.type === "vertical-stack");
+    const maps = [today.cards.at(-1), narrow.cards.at(-1)];
+
+    assert.deepEqual(
+      maps.map((card) => [card.type, card.conditions, card.card.type]),
+      [
+        ["conditional", wide.visibility, "map"],
+        ["conditional", narrow.visibility, "map"],
+      ],
+    );
+    // Across the section; the map keeps its shape
+    assert.deepEqual(narrow.cards.at(-1).grid_options, { columns: "full" });
+    assert.equal(narrow.cards.at(-1).card.grid_options, undefined);
+    assert.equal(narrow.cards.at(-1).card.aspect_ratio, "2:1");
   });
 
   it("have no map without earthquakes nearby", () => {
