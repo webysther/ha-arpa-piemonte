@@ -224,7 +224,7 @@ export function stationLayout(hass, station, config = {}) {
     ...heading(hass, station, config),
     ...((config.show_level ?? true) ? levelCards(hass, station) : []),
     ...((config.show_readings ?? true)
-      ? Object.keys(READINGS).flatMap((key) => {
+      ? READINGS.flatMap((key) => {
           const entity = station.entity("sensor", key);
           return entity
             ? [{ card: tile(hass, entity), column: /** @type {Column} */ ("cell") }]

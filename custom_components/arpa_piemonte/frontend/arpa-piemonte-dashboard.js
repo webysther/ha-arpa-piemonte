@@ -53,7 +53,8 @@
  *   A command of the websocket API of Home Assistant.
  *
  * @typedef {Record<string, any>} Card A card configuration.
- * @typedef {{ type: string, column_span?: number, cards: Card[] }} Section A section of a sections view.
+ * @typedef {{ type: string, column_span?: number, visibility?: Card[], cards: Card[] }} Section
+ *   A section of a sections view.
  */
 
 /** The integration whose entities the dashboard shows. */
@@ -172,25 +173,28 @@ export const THRESHOLD_COLORS = {
  */
 export const GAUGE_MARGIN = 1.25;
 
+/** The sensors of the readings of a station, in the order they are shown. */
+export const READINGS = [
+  "temperature",
+  "humidity",
+  "rain_1h",
+  "rain_3h",
+  "rain_24h",
+  "wind_speed",
+  "wind_direction",
+  "gust_speed",
+  "gust_direction",
+  "snow_depth",
+  "pressure",
+  "solar_radiation",
+];
+
 /**
- * The sensors of the readings of a station, in the order they are shown, with
- * the columns of a section they take: the three rains on a row, the others two
- * by two.
+ * The columns of every tile in a section: two on a row of a column of the
+ * view, as narrow as the tile card of Home Assistant lets a tile be (its
+ * `min_columns`).
  */
-export const READINGS = {
-  temperature: 6,
-  humidity: 6,
-  rain_1h: 4,
-  rain_3h: 4,
-  rain_24h: 4,
-  wind_speed: 6,
-  wind_direction: 6,
-  gust_speed: 6,
-  gust_direction: 6,
-  snow_depth: 6,
-  pressure: 6,
-  solar_radiation: 6,
-};
+export const TILE_COLUMNS = 6;
 
 /** The charts of a station, by the key of their image entity, in the order they are shown. */
 export const CHARTS = [
@@ -931,107 +935,149 @@ export function chartPicture(entity) {
 
 /**
  * The columns of the view the section of the only station of a municipality
- * takes: with its risks, the three columns of the view (the choice of the
- * maintainer).
+ * takes on a wide screen: with its risks, the three columns of the view (the
+ * choice of the maintainer).
  */
 export const ALONE_COLUMN_SPAN = 2;
 
-/** The columns of the grid of a section in each column of the view, as Home Assistant has it. */
-const SECTION_COLUMNS = 12;
-
-/** The fewest columns of a tile: the `min_columns` of the tile card of Home Assistant. */
-const TILE_MIN_COLUMNS = 6;
-
 /**
- * The columns of the tiles of the last row of the section of the only station,
- * by how many are left after the full rows, so that they fill it: each a
- * divisor of 12, so that a screen of one column shows them on whole rows too.
+ * The tiles on a row of the section of the only station, across two columns
+ * of the view: they fit with their names (the choice of the maintainer).
  */
-const LAST_ROW_COLUMNS = { 1: [24], 2: [12, 12], 3: [12, 6, 6] };
+export const WIDE_ROW_TILES = 5;
 
 /**
- * Return the columns of each of a number of tiles in the section of the only
- * station of a municipality, so that they fill whole rows and its charts start
- * on a row of their own: four on a row, as narrow as a tile can be, and those
- * left sharing the last row.
- *
- * @param {number} count
- * @returns {number[]}
+ * The screens wide enough for the only station to take two columns beside
+ * its risks: a sections view has three columns from 1088 px (each 320 px at
+ * least, 32 px apart and from the edges), and the sidebar takes up to 256 px.
  */
-export function rowFilling(count) {
-  const perRow = (SECTION_COLUMNS * ALONE_COLUMN_SPAN) / TILE_MIN_COLUMNS;
-  const left = count % perRow;
-  return [
-    ...Array(count - left).fill(TILE_MIN_COLUMNS),
-    ...(left ? LAST_ROW_COLUMNS[/** @type {1 | 2 | 3} */ (left)] : []),
-  ];
-}
+export const WIDE_SCREEN = "(min-width: 1344px)";
 
 /**
- * Return the section of a station: its heading; for a hydrometer, its level
- * status in its color and the gauge of its level with the thresholds (without
- * threshold, the tile of the level); the tiles of its readings, the rains
- * green without any; and its charts.
- *
- * The only station of a municipality takes two columns of the view: its tiles
- * fill whole rows, then its gauge beside the chart of the level, and its
- * charts two by two. On a screen of one column, Home Assistant narrows the
- * section to it, as the section of any station.
+ * Return the tiles of a station, each with the variants of its colors: its
+ * level status, the level without a gauge, and its readings, the rains green
+ * without any.
  *
  * @param {Hass} hass
  * @param {Station} station
- * @param {boolean} [alone] Whether it is the only station of its municipality.
- * @returns {Section}
+ * @returns {Card[]}
  */
-export function stationSection(hass, station, alone = false) {
+function stationTiles(hass, station) {
   const levelStatus = station.entity("sensor", "level_status");
   // A hydrometer has a flood risk only with a threshold: its status is unknown otherwise
   const hasThresholds = station.entity("binary_sensor", "flood_risk") !== undefined;
   const level = station.entity("sensor", "level");
+  const options = { grid_options: { columns: TILE_COLUMNS } };
+  return [
+    ...(levelStatus && hasThresholds
+      ? colorByState(tile(hass, levelStatus, options), levelStatus, LEVEL_STATUS_COLORS)
+      : []),
+    ...(level && !levelGauge(hass, station) ? [tile(hass, level, options)] : []),
+    ...READINGS.flatMap((key) => {
+      const entity = station.entity("sensor", key);
+      if (!entity) {
+        return [];
+      }
+      const card = tile(hass, entity, options);
+      const colors = READING_COLORS[/** @type {keyof typeof READING_COLORS} */ (key)];
+      return colors ? colorByState(card, entity, colors) : [card];
+    }),
+  ];
+}
+
+/**
+ * Return the gauge of the level of a station and its charts.
+ *
+ * @param {Hass} hass
+ * @param {Station} station
+ * @returns {Card[]}
+ */
+function stationGaugeAndCharts(hass, station) {
   const gauge = levelGauge(hass, station);
-  const wide = { grid_options: { columns: 12 } };
-  // Each tile, with the variants of its colors
-  const status =
-    levelStatus && hasThresholds
-      ? colorByState(tile(hass, levelStatus, wide), levelStatus, LEVEL_STATUS_COLORS)
-      : [];
-  const levelTile = level && !gauge ? [tile(hass, level, wide)] : [];
-  const readings = Object.entries(READINGS).flatMap(([key, columns]) => {
-    const entity = station.entity("sensor", key);
-    if (!entity) {
-      return [];
-    }
-    const card = tile(hass, entity, { grid_options: { columns } });
-    const colors = READING_COLORS[/** @type {keyof typeof READING_COLORS} */ (key)];
-    return [colors ? colorByState(card, entity, colors) : [card]];
-  });
-  const gaugeCards = gauge ? [{ ...gauge, ...wide }] : [];
-  /** @type {Card[]} */
-  let small;
-  if (alone) {
-    const tiles = [status, levelTile, ...readings].filter((variants) => variants.length);
-    const columns = rowFilling(tiles.length);
-    small = [
-      ...tiles.flatMap((variants, index) =>
-        variants.map((card) => ({ ...card, grid_options: { columns: columns[index] } })),
-      ),
-      ...gaugeCards,
-    ];
-  } else {
-    small = [...status, ...gaugeCards, ...levelTile, ...readings.flat()];
-  }
+  return [
+    ...(gauge ? [{ ...gauge, grid_options: { columns: 12 } }] : []),
+    ...CHARTS.flatMap((key) => {
+      const entity = station.entity("image", key);
+      return entity ? [chartPicture(entity)] : [];
+    }),
+  ];
+}
+
+/**
+ * Return the section of a station: its heading; its tiles, two by two (the
+ * level status in its color; without threshold, the tile of the level); the
+ * gauge of its level with the thresholds; and its charts.
+ *
+ * @param {Hass} hass
+ * @param {Station} station
+ * @returns {Section}
+ */
+export function stationSection(hass, station) {
   return {
     type: "grid",
-    ...(alone ? { column_span: ALONE_COLUMN_SPAN } : {}),
     cards: [
       stationHeading(station),
-      ...small,
-      ...CHARTS.flatMap((key) => {
-        const entity = station.entity("image", key);
-        return entity ? [chartPicture(entity)] : [];
-      }),
+      ...stationTiles(hass, station),
+      ...stationGaugeAndCharts(hass, station),
     ],
   };
+}
+
+/**
+ * Return the section of the only station of a municipality on a wide screen,
+ * across two columns of the view: its tiles in a grid of their own, five on a
+ * row, so that the charts start on a row of their own; then its gauge beside
+ * the chart of the level, and its charts two by two.
+ *
+ * @param {Hass} hass
+ * @param {Station} station
+ * @returns {Section}
+ */
+export function wideStationSection(hass, station) {
+  const tiles = stationTiles(hass, station);
+  return {
+    type: "grid",
+    column_span: ALONE_COLUMN_SPAN,
+    visibility: [{ condition: "screen", media_query: WIDE_SCREEN }],
+    cards: [
+      stationHeading(station),
+      ...(tiles.length
+        ? [
+            {
+              type: "grid",
+              columns: WIDE_ROW_TILES,
+              square: false,
+              cards: tiles,
+              grid_options: { columns: "full" },
+            },
+          ]
+        : []),
+      ...stationGaugeAndCharts(hass, station),
+    ],
+  };
+}
+
+/**
+ * Return the sections of a station: the only station of its municipality
+ * takes two columns on a wide screen, and one on the others, as Home
+ * Assistant shows the condition of each as the screen changes.
+ *
+ * @param {Hass} hass
+ * @param {Station} station
+ * @param {boolean} alone Whether it is the only station of its municipality.
+ * @returns {Section[]}
+ */
+export function stationSections(hass, station, alone) {
+  if (!alone) {
+    return [stationSection(hass, station)];
+  }
+  return [
+    wideStationSection(hass, station),
+    {
+      ...stationSection(hass, station),
+      visibility: [{ condition: "screen", media_query: `not all and ${WIDE_SCREEN}` }],
+    },
+  ];
 }
 
 /** The state of a level of a risk until the bulletin covers its day: tomorrow, in the morning. */
@@ -1085,9 +1131,12 @@ export function riskDayCards(hass, risks, day) {
       ],
     },
     ...levels.flatMap(({ name, entity, colors }) =>
-      colorByState(tile(hass, entity, { name, grid_options: { columns: 6 } }), entity, colors, [
-        NOT_COVERED,
-      ]),
+      colorByState(
+        tile(hass, entity, { name, grid_options: { columns: TILE_COLUMNS } }),
+        entity,
+        colors,
+        [NOT_COVERED],
+      ),
     ),
   ];
 }
@@ -1106,7 +1155,11 @@ export function earthquakeCards(hass, risks) {
   const earthquakes = risks.entities("geo_location", "earthquake");
   return [
     ...(count
-      ? colorByState(tile(hass, count, { grid_options: { columns: 6 } }), count, EARTHQUAKE_COLORS)
+      ? colorByState(
+          tile(hass, count, { grid_options: { columns: TILE_COLUMNS } }),
+          count,
+          EARTHQUAKE_COLORS,
+        )
       : []),
     ...(earthquakes.length
       ? [
@@ -1143,12 +1196,15 @@ export function risksSection(hass, risks) {
   /**
    * @param {string} key
    * @param {Record<string, string>} colors
-   * @param {number} columns
    */
-  const colored = (key, colors, columns) => {
+  const colored = (key, colors) => {
     const entity = sensor(key);
     return entity
-      ? colorByState(tile(hass, entity, { grid_options: { columns } }), entity, colors)
+      ? colorByState(
+          tile(hass, entity, { grid_options: { columns: TILE_COLUMNS } }),
+          entity,
+          colors,
+        )
       : [];
   };
   return {
@@ -1165,9 +1221,9 @@ export function risksSection(hass, risks) {
           },
         ),
       },
-      ...colored("highest_alert", ALERT_COLORS, 12),
-      ...colored("current_danger", ALERT_COLORS, 6),
-      ...colored("operational_phase", PHASE_COLORS, 6),
+      ...colored("highest_alert", ALERT_COLORS),
+      ...colored("current_danger", ALERT_COLORS),
+      ...colored("operational_phase", PHASE_COLORS),
       ...DAYS.flatMap((day) => riskDayCards(hass, risks, day)),
       ...earthquakeCards(hass, risks),
     ],
@@ -1176,7 +1232,8 @@ export function risksSection(hass, risks) {
 
 /**
  * Return the view of a municipality: the section of its risks, then a section
- * for each of its stations; its only station takes two columns.
+ * for each of its stations; its only station takes two columns on a wide
+ * screen.
  *
  * @param {Hass} hass
  * @param {Station[]} stations
@@ -1189,7 +1246,7 @@ export function municipalityView(hass, stations, risks) {
     max_columns: 3,
     sections: [
       ...(risks ? [risksSection(hass, risks)] : []),
-      ...stations.map((station) => stationSection(hass, station, alone)),
+      ...stations.flatMap((station) => stationSections(hass, station, alone)),
     ],
   };
 }

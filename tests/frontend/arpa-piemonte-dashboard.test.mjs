@@ -24,8 +24,8 @@ import {
   risksSection,
   slugify,
   stationCode,
-  rowFilling,
   stationSection,
+  wideStationSection,
   textsIn,
   thresholdsOf,
   tile,
@@ -158,17 +158,21 @@ describe("dashboard", () => {
     );
   });
 
-  it("gives two columns to the only station of a municipality", () => {
+  it("gives two columns to the only station of a municipality on a wide screen", () => {
     const pray = generateView({ entry_id: "pray_entry" }, homeAssistant());
     const baceno = generateView({ entry_id: "baceno_entry" }, homeAssistant());
 
     assert.deepEqual(
-      pray.sections.map((section) => section.column_span),
-      [undefined, 2],
+      pray.sections.map((section) => [section.column_span, section.visibility]),
+      [
+        [undefined, undefined],
+        [2, [{ condition: "screen", media_query: "(min-width: 1344px)" }]],
+        [undefined, [{ condition: "screen", media_query: "not all and (min-width: 1344px)" }]],
+      ],
     );
     assert.deepEqual(
-      baceno.sections.map((section) => section.column_span),
-      [undefined, undefined, undefined],
+      baceno.sections.map((section) => [section.column_span, section.visibility]),
+      Array(3).fill([undefined, undefined]),
     );
   });
 
@@ -357,7 +361,7 @@ describe("risks", () => {
       highest.map((card) => card.color),
       ["#90c985", "#f8f865", "#f0bf01", "#fd6767", undefined],
     );
-    assert.deepEqual(highest[0].grid_options, { columns: 12 });
+    assert.deepEqual(highest[0].grid_options, { columns: 6 });
     assert.deepEqual(
       danger.map((card) => card.color),
       [...Object.values(ALERT_COLORS), undefined],
@@ -628,7 +632,7 @@ describe("section of a hydrometer", () => {
         ["other", null],
       ],
     );
-    assert.deepEqual(tiles[0].grid_options, { columns: 12 });
+    assert.deepEqual(tiles[0].grid_options, { columns: 6 });
   });
 
   it("has a gauge of the level, with a band above each threshold, up to the highest and a quarter", () => {
@@ -705,18 +709,25 @@ describe("section of a hydrometer", () => {
     });
   });
 
-  it("shows the readings, the three rains on a row", () => {
-    const tiles = firstOfEach(
-      sectionOf("pray").cards.filter((card) => card.type === "tile" && card.entity !== status),
-    );
+  it("shows the level status and the readings two by two, then the gauge and the charts", () => {
+    const cards = firstOfEach(sectionOf("pray").cards.filter((card) => card.type !== "heading"));
 
     assert.deepEqual(
-      tiles.map((card) => [card.entity.split("_sessera_")[1], card.grid_options.columns]),
+      cards.map((card) => [
+        card.type,
+        card.entity.split("_sessera_")[1],
+        card.grid_options.columns,
+      ]),
       [
-        ["temperature", 6],
-        ["rain_1h", 4],
-        ["rain_3h", 4],
-        ["rain_24h", 4],
+        ["tile", "level_status", 6],
+        ["tile", "temperature", 6],
+        ["tile", "rain_1h", 6],
+        ["tile", "rain_3h", 6],
+        ["tile", "rain_24h", 6],
+        ["gauge", "level", 12],
+        ["picture-entity", "level_chart", 12],
+        ["picture-entity", "rain_chart", 12],
+        ["picture-entity", "temperature_chart", 12],
       ],
     );
   });
@@ -736,57 +747,54 @@ describe("section of a hydrometer", () => {
   });
 });
 
-describe("section of the only station of a municipality", () => {
-  const status = entityId("pray", "sensor", "level_status");
-  /** Return the section of a station alone in its municipality. */
-  const alone = (id = "pray", hass = homeAssistant()) =>
-    stationSection(hass, stationIn(hass, id), true);
-  /** Return the type, the key and the columns of each card but the heading, once. */
-  const layout = (section, name) =>
-    firstOfEach(section.cards.filter((card) => card.type !== "heading")).map((card) => [
-      card.type,
-      card.entity.split(`_${name}_`)[1],
-      card.grid_options.columns,
-    ]);
+describe("section of the only station of a municipality, on a wide screen", () => {
+  /** Return the wide section of a station. */
+  const wide = (id = "pray", hass = homeAssistant()) =>
+    wideStationSection(hass, stationIn(hass, id));
 
   it("takes two columns", () => {
-    assert.equal(alone().column_span, 2);
+    assert.equal(wide().column_span, 2);
   });
 
-  it("fills whole rows with its tiles, then shows the gauge beside the charts two by two", () => {
-    assert.deepEqual(layout(alone(), "sessera"), [
-      ["tile", "level_status", 6],
-      ["tile", "temperature", 6],
-      ["tile", "rain_1h", 6],
-      ["tile", "rain_3h", 6],
-      ["tile", "rain_24h", 24],
-      ["gauge", "level", 12],
-      ["picture-entity", "level_chart", 12],
-      ["picture-entity", "rain_chart", 12],
-      ["picture-entity", "temperature_chart", 12],
-    ]);
-    // Every variant of a tile has its columns
+  it("has its tiles in a grid of their own, five on a row, then the gauge and the charts", () => {
+    const [heading, grid, ...others] = wide().cards;
+
+    assert.equal(heading.heading, "Pray Sessera");
     assert.deepEqual(
-      cardsFor(alone(), status).map((card) => card.grid_options.columns),
-      Array(5).fill(6),
+      { ...grid, cards: undefined },
+      {
+        type: "grid",
+        columns: 5,
+        square: false,
+        cards: undefined,
+        grid_options: { columns: "full" },
+      },
+    );
+    // The tiles, with the variants of their colors
+    assert.deepEqual(
+      grid.cards,
+      sectionOf("pray").cards.filter((card) => card.type === "tile"),
+    );
+    assert.deepEqual(
+      others.map((card) => [card.type, card.grid_options.columns]),
+      [
+        ["gauge", 12],
+        ["picture-entity", 12],
+        ["picture-entity", 12],
+        ["picture-entity", 12],
+      ],
     );
   });
 
-  it("counts the tile of the level among its tiles, without gauge", () => {
-    const tiles = layout(alone("devero"), "devero").filter(([type]) => type === "tile");
+  it("has no grid without tiles", () => {
+    const hass = homeAssistant();
+    hass.entities = Object.fromEntries(
+      Object.entries(hass.entities).filter(
+        ([, entry]) => entry.device_id !== "colle" || entry.entity_id.startsWith("image."),
+      ),
+    );
 
-    // Its only tile: across the row
-    assert.deepEqual(tiles, [["tile", "level", 24]]);
-    assert.ok(!alone("devero").cards.some((card) => card.type === "gauge"));
-  });
-
-  it("shares the last row among the tiles left", () => {
-    assert.deepEqual(rowFilling(0), []);
-    assert.deepEqual(rowFilling(1), [24]);
-    assert.deepEqual(rowFilling(2), [12, 12]);
-    assert.deepEqual(rowFilling(3), [12, 6, 6]);
-    assert.deepEqual(rowFilling(4), [6, 6, 6, 6]);
-    assert.deepEqual(rowFilling(10), [...Array(8).fill(6), 12, 12]);
+    assert.ok(!wide("colle", hass).cards.some((card) => card.type === "grid"));
   });
 });
 
@@ -827,7 +835,7 @@ describe("section of a hydrometer without thresholds", () => {
     const level = entityId("devero", "sensor", "level");
 
     assert.deepEqual(cardsFor(section, level), [
-      { type: "tile", entity: level, name: { type: "entity" }, grid_options: { columns: 12 } },
+      { type: "tile", entity: level, name: { type: "entity" }, grid_options: { columns: 6 } },
     ]);
     assert.deepEqual(cardsFor(section, entityId("devero", "sensor", "level_status")), []);
     assert.ok(!section.cards.some((card) => card.type === "gauge"));
