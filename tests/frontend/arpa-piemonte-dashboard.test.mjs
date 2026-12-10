@@ -23,6 +23,7 @@ import {
   numberOf,
   riskDayCards,
   riskDayColumn,
+  riskDayColumns,
   risksSection,
   slugify,
   stationCode,
@@ -490,6 +491,41 @@ describe("risks", () => {
       visibility,
       grid_options: { columns: 12 },
     });
+  });
+
+  it("show the earthquakes in the column of today, the tile among its risks", () => {
+    const hass = homeAssistant();
+    const vinadio = risksIn(hass, "vinadio_risks");
+    const [today, tomorrow, ...rest] = riskDayColumns(hass, vinadio);
+    const [count, , map] = earthquakeCards(hass, vinadio);
+    const [heading, grid, ...after] = today.cards;
+
+    assert.equal(heading.heading, "Today");
+    // Only the name and the risks of the day are hidden while it is not covered
+    assert.ok(heading.visibility);
+    assert.equal(today.visibility, undefined);
+    assert.deepEqual(
+      grid.cards.slice(-2).map((card) => card.entity),
+      Array(2).fill(count.entity),
+    );
+    assert.deepEqual(after, [map]);
+    // Tomorrow has only its own risks, and hides as a whole
+    assert.ok(tomorrow.visibility);
+    assert.ok(!tomorrow.cards[1].cards.some((card) => card.entity === count.entity));
+    assert.deepEqual(rest, []);
+  });
+
+  it("show the earthquakes across the section without the risks of today", () => {
+    const hass = homeAssistant();
+    hass.entities = Object.fromEntries(
+      Object.entries(hass.entities).filter(([id]) => !id.endsWith("_today")),
+    );
+    const vinadio = risksIn(hass, "vinadio_risks");
+
+    const cards = riskDayColumns(hass, vinadio);
+
+    assert.deepEqual(cards.slice(1), earthquakeCards(hass, vinadio));
+    assert.equal(cards[0].cards[0].heading, "Tomorrow");
   });
 
   it("have no column for a day without risks", () => {

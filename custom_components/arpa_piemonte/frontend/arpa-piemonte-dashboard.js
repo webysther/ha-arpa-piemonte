@@ -1200,27 +1200,54 @@ export function riskDayCards(hass, risks, day) {
 
 /**
  * Return the risks of a day as one column of the view, in the section of the
- * risks across two: its name and its risks two by two, as tall as the other
- * day beside it. Shown while its bulletin covers the day, as its name.
+ * risks across two: its name and its risks two by two, then other cards of the
+ * day, their tiles among its risks. Shown while its bulletin covers the day,
+ * as its name; with other cards, only its name and its risks are hidden.
  *
  * @param {Hass} hass
  * @param {Risks} risks
  * @param {string} day e.g. "tomorrow"
+ * @param {Card[]} [others] Cards of the day too, as the earthquakes of today.
  * @returns {Card[]}
  */
-export function riskDayColumn(hass, risks, day) {
+export function riskDayColumn(hass, risks, day, others = []) {
   const cards = riskDayCards(hass, risks, day);
   if (!cards.length) {
     return [];
   }
   const [{ visibility, ...heading }, ...levels] = cards;
+  const tiles = others.filter((card) => card.type === "tile");
   return [
     {
       type: "vertical-stack",
-      cards: [heading, { type: "grid", columns: 2, square: false, cards: levels }],
-      visibility,
+      cards: [
+        others.length ? { ...heading, visibility } : heading,
+        { type: "grid", columns: 2, square: false, cards: [...levels, ...tiles] },
+        ...others.filter((card) => card.type !== "tile"),
+      ],
+      ...(others.length ? {} : { visibility }),
       grid_options: { columns: 12 },
     },
+  ];
+}
+
+/**
+ * Return the risks of today and tomorrow side by side, in the section of the
+ * risks across two columns: the earthquakes nearby in the column of today,
+ * those of the last 30 days; across the section without the risks of today.
+ *
+ * @param {Hass} hass
+ * @param {Risks} risks
+ * @returns {Card[]}
+ */
+export function riskDayColumns(hass, risks) {
+  const [today, tomorrow] = DAYS;
+  const earthquakes = earthquakeCards(hass, risks);
+  const todayColumn = riskDayColumn(hass, risks, today, earthquakes);
+  return [
+    ...todayColumn,
+    ...riskDayColumn(hass, risks, tomorrow),
+    ...(todayColumn.length ? [] : earthquakes),
   ];
 }
 
@@ -1272,7 +1299,8 @@ export function earthquakeCards(hass, risks) {
  *
  * @param {Hass} hass
  * @param {Risks} risks
- * @param {boolean} [wide] Whether it takes two columns of the view: each day in one.
+ * @param {boolean} [wide] Whether it takes two columns of the view: each day in one,
+ *   the earthquakes with today.
  * @returns {Section}
  */
 export function risksSection(hass, risks, wide = false) {
@@ -1309,10 +1337,12 @@ export function risksSection(hass, risks, wide = false) {
       ...colored("highest_alert", ALERT_COLORS),
       ...colored("current_danger", ALERT_COLORS),
       ...colored("operational_phase", PHASE_COLORS),
-      ...DAYS.flatMap((day) =>
-        wide ? riskDayColumn(hass, risks, day) : riskDayCards(hass, risks, day),
-      ),
-      ...earthquakeCards(hass, risks),
+      ...(wide
+        ? riskDayColumns(hass, risks)
+        : [
+            ...DAYS.flatMap((day) => riskDayCards(hass, risks, day)),
+            ...earthquakeCards(hass, risks),
+          ]),
     ],
   };
 }
