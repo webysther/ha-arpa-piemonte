@@ -24,6 +24,7 @@ import {
   risksSection,
   slugify,
   stationCode,
+  rowFilling,
   stationSection,
   textsIn,
   thresholdsOf,
@@ -737,37 +738,55 @@ describe("section of a hydrometer", () => {
 
 describe("section of the only station of a municipality", () => {
   const status = entityId("pray", "sensor", "level_status");
-  const alone = (hass = homeAssistant()) => stationSection(hass, stationIn(hass, "pray"), true);
+  /** Return the section of a station alone in its municipality. */
+  const alone = (id = "pray", hass = homeAssistant()) =>
+    stationSection(hass, stationIn(hass, id), true);
+  /** Return the type, the key and the columns of each card but the heading, once. */
+  const layout = (section, name) =>
+    firstOfEach(section.cards.filter((card) => card.type !== "heading")).map((card) => [
+      card.type,
+      card.entity.split(`_${name}_`)[1],
+      card.grid_options.columns,
+    ]);
 
-  it("takes two columns, with the level status across them", () => {
-    const section = alone();
-
-    assert.equal(section.column_span, 2);
-    assert.deepEqual(cardsFor(section, status)[0].grid_options, { columns: "full" });
+  it("takes two columns", () => {
+    assert.equal(alone().column_span, 2);
   });
 
-  it("shows the level after the readings, beside the charts two by two", () => {
-    const cards = firstOfEach(
-      alone().cards.filter((card) => card.entity !== status && card.type !== "heading"),
-    );
-
+  it("fills whole rows with its tiles, then shows the gauge beside the charts two by two", () => {
+    assert.deepEqual(layout(alone(), "sessera"), [
+      ["tile", "level_status", 6],
+      ["tile", "temperature", 6],
+      ["tile", "rain_1h", 6],
+      ["tile", "rain_3h", 6],
+      ["tile", "rain_24h", 24],
+      ["gauge", "level", 12],
+      ["picture-entity", "level_chart", 12],
+      ["picture-entity", "rain_chart", 12],
+      ["picture-entity", "temperature_chart", 12],
+    ]);
+    // Every variant of a tile has its columns
     assert.deepEqual(
-      cards.map((card) => [
-        card.type,
-        card.entity.split("_sessera_")[1],
-        card.grid_options.columns,
-      ]),
-      [
-        ["tile", "temperature", 6],
-        ["tile", "rain_1h", 4],
-        ["tile", "rain_3h", 4],
-        ["tile", "rain_24h", 4],
-        ["gauge", "level", 12],
-        ["picture-entity", "level_chart", 12],
-        ["picture-entity", "rain_chart", 12],
-        ["picture-entity", "temperature_chart", 12],
-      ],
+      cardsFor(alone(), status).map((card) => card.grid_options.columns),
+      Array(5).fill(6),
     );
+  });
+
+  it("counts the tile of the level among its tiles, without gauge", () => {
+    const tiles = layout(alone("devero"), "devero").filter(([type]) => type === "tile");
+
+    // Its only tile: across the row
+    assert.deepEqual(tiles, [["tile", "level", 24]]);
+    assert.ok(!alone("devero").cards.some((card) => card.type === "gauge"));
+  });
+
+  it("shares the last row among the tiles left", () => {
+    assert.deepEqual(rowFilling(0), []);
+    assert.deepEqual(rowFilling(1), [24]);
+    assert.deepEqual(rowFilling(2), [12, 12]);
+    assert.deepEqual(rowFilling(3), [12, 6, 6]);
+    assert.deepEqual(rowFilling(4), [6, 6, 6, 6]);
+    assert.deepEqual(rowFilling(10), [...Array(8).fill(6), 12, 12]);
   });
 });
 

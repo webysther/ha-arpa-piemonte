@@ -936,16 +936,47 @@ export function chartPicture(entity) {
  */
 export const ALONE_COLUMN_SPAN = 2;
 
+/** The columns of the grid of a section in each column of the view, as Home Assistant has it. */
+const SECTION_COLUMNS = 12;
+
+/** The fewest columns of a tile: the `min_columns` of the tile card of Home Assistant. */
+const TILE_MIN_COLUMNS = 6;
+
+/**
+ * The columns of the tiles of the last row of the section of the only station,
+ * by how many are left after the full rows, so that they fill it: each a
+ * divisor of 12, so that a screen of one column shows them on whole rows too.
+ */
+const LAST_ROW_COLUMNS = { 1: [24], 2: [12, 12], 3: [12, 6, 6] };
+
+/**
+ * Return the columns of each of a number of tiles in the section of the only
+ * station of a municipality, so that they fill whole rows and its charts start
+ * on a row of their own: four on a row, as narrow as a tile can be, and those
+ * left sharing the last row.
+ *
+ * @param {number} count
+ * @returns {number[]}
+ */
+export function rowFilling(count) {
+  const perRow = (SECTION_COLUMNS * ALONE_COLUMN_SPAN) / TILE_MIN_COLUMNS;
+  const left = count % perRow;
+  return [
+    ...Array(count - left).fill(TILE_MIN_COLUMNS),
+    ...(left ? LAST_ROW_COLUMNS[/** @type {1 | 2 | 3} */ (left)] : []),
+  ];
+}
+
 /**
  * Return the section of a station: its heading; for a hydrometer, its level
  * status in its color and the gauge of its level with the thresholds (without
  * threshold, the tile of the level); the tiles of its readings, the rains
  * green without any; and its charts.
  *
- * The only station of a municipality takes two columns of the view: its
- * charts two by two, and its level after the tiles of its readings, beside
- * the chart of the level. On a screen of one column, Home Assistant narrows
- * the section to it, as the section of any station.
+ * The only station of a municipality takes two columns of the view: its tiles
+ * fill whole rows, then its gauge beside the chart of the level, and its
+ * charts two by two. On a screen of one column, Home Assistant narrows the
+ * section to it, as the section of any station.
  *
  * @param {Hass} hass
  * @param {Station} station
@@ -959,9 +990,12 @@ export function stationSection(hass, station, alone = false) {
   const level = station.entity("sensor", "level");
   const gauge = levelGauge(hass, station);
   const wide = { grid_options: { columns: 12 } };
-  // Across the section: its 12 columns in one column of the view, its 24 in two
-  const status = alone ? { grid_options: { columns: "full" } } : wide;
-  const levelCards = gauge ? [{ ...gauge, ...wide }] : level ? [tile(hass, level, wide)] : [];
+  // Each tile, with the variants of its colors
+  const status =
+    levelStatus && hasThresholds
+      ? colorByState(tile(hass, levelStatus, wide), levelStatus, LEVEL_STATUS_COLORS)
+      : [];
+  const levelTile = level && !gauge ? [tile(hass, level, wide)] : [];
   const readings = Object.entries(READINGS).flatMap(([key, columns]) => {
     const entity = station.entity("sensor", key);
     if (!entity) {
@@ -969,17 +1003,29 @@ export function stationSection(hass, station, alone = false) {
     }
     const card = tile(hass, entity, { grid_options: { columns } });
     const colors = READING_COLORS[/** @type {keyof typeof READING_COLORS} */ (key)];
-    return colors ? colorByState(card, entity, colors) : [card];
+    return [colors ? colorByState(card, entity, colors) : [card]];
   });
+  const gaugeCards = gauge ? [{ ...gauge, ...wide }] : [];
+  /** @type {Card[]} */
+  let small;
+  if (alone) {
+    const tiles = [status, levelTile, ...readings].filter((variants) => variants.length);
+    const columns = rowFilling(tiles.length);
+    small = [
+      ...tiles.flatMap((variants, index) =>
+        variants.map((card) => ({ ...card, grid_options: { columns: columns[index] } })),
+      ),
+      ...gaugeCards,
+    ];
+  } else {
+    small = [...status, ...gaugeCards, ...levelTile, ...readings.flat()];
+  }
   return {
     type: "grid",
     ...(alone ? { column_span: ALONE_COLUMN_SPAN } : {}),
     cards: [
       stationHeading(station),
-      ...(levelStatus && hasThresholds
-        ? colorByState(tile(hass, levelStatus, status), levelStatus, LEVEL_STATUS_COLORS)
-        : []),
-      ...(alone ? [...readings, ...levelCards] : [...levelCards, ...readings]),
+      ...small,
       ...CHARTS.flatMap((key) => {
         const entity = station.entity("image", key);
         return entity ? [chartPicture(entity)] : [];
