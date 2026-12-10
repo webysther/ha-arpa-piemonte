@@ -947,11 +947,52 @@ export const ALONE_COLUMN_SPAN = 2;
 export const WIDE_ROW_TILES = 5;
 
 /**
- * The screens wide enough for the only station to take two columns beside
- * its risks: a sections view has three columns from 1088 px (each 320 px at
- * least, 32 px apart and from the edges), and the sidebar takes up to 256 px.
+ * The narrowest column of the view in which the section of the only station,
+ * across two columns, shows five tiles on a row with their names: about 180
+ * px each, 8 px apart.
  */
-export const WIDE_SCREEN = "(min-width: 1344px)";
+const READABLE_COLUMN = 450;
+
+/** The space between the columns of a sections view, and at its edges, in px. */
+const VIEW_GAP = 32;
+
+/** The width of the sidebar of Home Assistant, when open, in px. */
+const SIDEBAR = 256;
+
+/**
+ * Return the media query of the screens on which a sections view has a number
+ * of readable columns, with the sidebar open.
+ *
+ * @param {number} columns
+ */
+function screenFor(columns) {
+  return `(min-width: ${columns * (READABLE_COLUMN + VIEW_GAP) + VIEW_GAP + SIDEBAR}px)`;
+}
+
+/**
+ * The screens on which the only station takes two columns beside its risks:
+ * three readable columns, from 1734 px.
+ */
+export const WIDE_SCREEN = screenFor(3);
+
+/**
+ * The screens on which the risks take two columns too, as on a 4K screen: four
+ * readable columns, from 2216 px.
+ */
+export const ULTRA_WIDE_SCREEN = screenFor(4);
+
+/**
+ * Return the conditions that show a section on the screens of a media query,
+ * and on the others.
+ *
+ * @param {string} mediaQuery
+ */
+function screenConditions(mediaQuery) {
+  return {
+    on: [{ condition: "screen", media_query: mediaQuery }],
+    off: [{ condition: "screen", media_query: `not all and ${mediaQuery}` }],
+  };
+}
 
 /**
  * Return the tiles of a station, each with the variants of its colors: its
@@ -1038,7 +1079,7 @@ export function wideStationSection(hass, station) {
   return {
     type: "grid",
     column_span: ALONE_COLUMN_SPAN,
-    visibility: [{ condition: "screen", media_query: WIDE_SCREEN }],
+    visibility: screenConditions(WIDE_SCREEN).on,
     cards: [
       stationHeading(station),
       ...(tiles.length
@@ -1075,7 +1116,7 @@ export function stationSections(hass, station, alone) {
     wideStationSection(hass, station),
     {
       ...stationSection(hass, station),
-      visibility: [{ condition: "screen", media_query: `not all and ${WIDE_SCREEN}` }],
+      visibility: screenConditions(WIDE_SCREEN).off,
     },
   ];
 }
@@ -1247,9 +1288,33 @@ export function risksSection(hass, risks) {
 }
 
 /**
+ * The most columns of the view of a municipality: on a 4K screen, its risks
+ * and its only station, two columns each.
+ */
+const MAX_VIEW_COLUMNS = 4;
+
+/**
+ * Return the sections of the natural risks of a municipality: they take two
+ * columns on an ultra-wide screen, as Home Assistant shows the condition of
+ * each as the screen changes, and one on the others.
+ *
+ * @param {Hass} hass
+ * @param {Risks} risks
+ * @returns {Section[]}
+ */
+export function risksSections(hass, risks) {
+  const section = risksSection(hass, risks);
+  const { on, off } = screenConditions(ULTRA_WIDE_SCREEN);
+  return [
+    { ...section, column_span: 2, visibility: on },
+    { ...section, visibility: off },
+  ];
+}
+
+/**
  * Return the view of a municipality: the section of its risks, then a section
  * for each of its stations; its only station takes two columns on a wide
- * screen.
+ * screen, and its risks too on an ultra-wide one.
  *
  * @param {Hass} hass
  * @param {Station[]} stations
@@ -1259,9 +1324,9 @@ export function municipalityView(hass, stations, risks) {
   const alone = stations.length === 1;
   return {
     type: "sections",
-    max_columns: 3,
+    max_columns: MAX_VIEW_COLUMNS,
     sections: [
-      ...(risks ? [risksSection(hass, risks)] : []),
+      ...(risks ? risksSections(hass, risks) : []),
       ...stations.flatMap((station) => stationSections(hass, station, alone)),
     ],
   };

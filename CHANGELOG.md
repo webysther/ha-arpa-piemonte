@@ -15,6 +15,8 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 - Dashboard: on a wide screen, the only station of a municipality takes two
   columns: its readings five on a row, then its water level beside its
   chart, and its charts two by two.
+- Dashboard: on an ultra-wide screen, as 4K, the natural risks take two
+  columns too.
 - Dashboard: the avalanches of the alert bulletin are hidden while Arpa does
   not evaluate them, out of season and where there are none.
 

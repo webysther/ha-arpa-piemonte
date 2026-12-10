@@ -151,28 +151,40 @@ describe("dashboard", () => {
     const view = generateView({ entry_id: "baceno_entry" }, homeAssistant());
 
     assert.equal(view.type, "sections");
-    assert.equal(view.max_columns, 3);
+    assert.equal(view.max_columns, 4);
     assert.deepEqual(
       view.sections.map((section) => section.cards[0].heading),
-      ["Natural risks", "Baceno Devero", "Alpe Devero"],
+      ["Natural risks", "Natural risks", "Baceno Devero", "Alpe Devero"],
     );
   });
 
+  /** Return the columns and the screens of each section of a view. */
+  const columnsOf = (view) =>
+    view.sections.map((section) => [section.column_span, section.visibility?.[0].media_query]);
+
   it("gives two columns to the only station of a municipality on a wide screen", () => {
     const pray = generateView({ entry_id: "pray_entry" }, homeAssistant());
-    const baceno = generateView({ entry_id: "baceno_entry" }, homeAssistant());
 
+    assert.deepEqual(columnsOf(pray).slice(2), [
+      [2, "(min-width: 1734px)"],
+      [undefined, "not all and (min-width: 1734px)"],
+    ]);
+  });
+
+  it("gives two columns to the risks on an ultra-wide screen, with any number of stations", () => {
+    for (const entry of ["pray_entry", "baceno_entry"]) {
+      const view = generateView({ entry_id: entry }, homeAssistant());
+
+      assert.deepEqual(columnsOf(view).slice(0, 2), [
+        [2, "(min-width: 2216px)"],
+        [undefined, "not all and (min-width: 2216px)"],
+      ]);
+      assert.deepEqual(view.sections[0].cards, view.sections[1].cards);
+    }
+    // Several stations: one column each
     assert.deepEqual(
-      pray.sections.map((section) => [section.column_span, section.visibility]),
-      [
-        [undefined, undefined],
-        [2, [{ condition: "screen", media_query: "(min-width: 1344px)" }]],
-        [undefined, [{ condition: "screen", media_query: "not all and (min-width: 1344px)" }]],
-      ],
-    );
-    assert.deepEqual(
-      baceno.sections.map((section) => [section.column_span, section.visibility]),
-      Array(3).fill([undefined, undefined]),
+      columnsOf(generateView({ entry_id: "baceno_entry" }, homeAssistant())).slice(2),
+      Array(2).fill([undefined, undefined]),
     );
   });
 
@@ -190,7 +202,7 @@ describe("dashboard", () => {
     assert.deepEqual(titles, ["Baceno", "Pray", "Vinadio"]);
     assert.deepEqual(
       view.sections.map((section) => section.cards[0].heading),
-      ["Natural risks"],
+      ["Natural risks", "Natural risks"],
     );
   });
 
