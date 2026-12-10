@@ -48,6 +48,14 @@ SETTLE_MS: Final = 1000
 """The time the cards take to draw once their data arrived, in milliseconds:
 the gauge, the charts and the map are drawn after the requests are over."""
 
+CHARTS: Final = 'img[src*="/api/image_proxy/"]'
+"""The charts, images of the integration: their texts are drawn in the
+sans-serif of the machine, which changes from one to another. Masked: their
+place and size are compared, their drawing is the one of test_charts.py."""
+
+MASK_COLOR: Final = "#333333"
+"""The color over the charts: a gray of the dark theme, as a card."""
+
 PIXEL_TOLERANCE: Final = 32
 """How far a pixel may differ from its reference, in the gray of the
 difference (0 to 255): the antialiasing of a glyph moves by less."""
@@ -112,7 +120,13 @@ async def screenshot(
     await page.goto(f"{url}{path}")
     await page.wait_for_load_state("networkidle")
     await page.wait_for_timeout(SETTLE_MS)
-    image = await page.screenshot(full_page=True, animations="disabled", caret="hide")
+    image = await page.screenshot(
+        full_page=True,
+        animations="disabled",
+        caret="hide",
+        mask=[page.locator(CHARTS)],
+        mask_color=MASK_COLOR,
+    )
     await context.close()
     assert not errors, errors
     return image
