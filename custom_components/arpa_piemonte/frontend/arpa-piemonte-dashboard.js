@@ -1255,7 +1255,8 @@ export function earthquakeCards(hass, risks) {
             })),
             // The region, rather than the street of a single earthquake
             default_zoom: EARTHQUAKE_ZOOM,
-            grid_options: { columns: 12 },
+            // Across the section, in one column of the view or two
+            grid_options: { columns: "full" },
           },
         ]
       : []),

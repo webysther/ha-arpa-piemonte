@@ -586,7 +586,7 @@ describe("other risks", () => {
         attribute: "magnitude",
       })),
       default_zoom: 8,
-      grid_options: { columns: 12 },
+      grid_options: { columns: "full" },
     });
     assert.equal(risksOfVinadio().cards.at(-1).type, "map");
   });
