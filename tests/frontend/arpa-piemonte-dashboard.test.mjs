@@ -423,7 +423,7 @@ describe("risks", () => {
         ].map((key) => ({
           condition: "state",
           entity: prayRisk(key),
-          state_not: ["unknown"],
+          state_not: key.startsWith("avalanche") ? ["unknown", "not_evaluated"] : ["unknown"],
         })),
       },
     ]);
@@ -434,6 +434,25 @@ describe("risks", () => {
         state_not: ["green", "yellow", "orange", "red", "unknown"],
       },
     ]);
+  });
+
+  it("hide the avalanches while Arpa does not evaluate them", () => {
+    const avalanches = cardsFor(risksOfPray(), prayRisk("avalanche_risk_level_today"));
+
+    // The four levels, and without color any other state but not evaluated
+    assert.equal(avalanches.length, 5);
+    assert.deepEqual(avalanches.at(-1).visibility, [
+      {
+        condition: "state",
+        entity: prayRisk("avalanche_risk_level_today"),
+        state_not: ["green", "yellow", "orange", "red", "unknown", "not_evaluated"],
+      },
+    ]);
+    // The other risks show it, without color
+    assert.deepEqual(
+      cardsFor(risksOfPray(), prayRisk("snow_risk_level_today")).at(-1).visibility[0].state_not,
+      ["green", "yellow", "orange", "red", "unknown"],
+    );
   });
 
   it("speak the language of the user", () => {

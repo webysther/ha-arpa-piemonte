@@ -1083,6 +1083,16 @@ export function stationSections(hass, station, alone) {
 /** The state of a level of a risk until the bulletin covers its day: tomorrow, in the morning. */
 const NOT_COVERED = "unknown";
 
+/** The state of a level of the bulletin that Arpa did not evaluate: white on the maps. */
+const NOT_EVALUATED = "not_evaluated";
+
+/**
+ * The risks of the bulletin not shown while Arpa does not evaluate them: the
+ * avalanches, out of season and where there are none (the choice of the
+ * maintainer).
+ */
+export const HIDDEN_NOT_EVALUATED = ["avalanche"];
+
 /** The zoom of the map of the earthquakes: some 100 km around one alone, the radius and more. */
 const EARTHQUAKE_ZOOM = 8;
 
@@ -1105,8 +1115,14 @@ export function riskDayCards(hass, risks, day) {
       name: texts[risk],
       key: `${risk}_risk_level_${day}`,
       colors: ALERT_COLORS,
+      hidden: HIDDEN_NOT_EVALUATED.includes(risk) ? [NOT_COVERED, NOT_EVALUATED] : [NOT_COVERED],
     })),
-    ...DAY_RISKS.map(({ key, colors }) => ({ name: texts[key], key: `${key}_${day}`, colors })),
+    ...DAY_RISKS.map(({ key, colors }) => ({
+      name: texts[key],
+      key: `${key}_${day}`,
+      colors,
+      hidden: [NOT_COVERED],
+    })),
   ].flatMap((level) => {
     const entity = risks.entity("sensor", level.key);
     return entity ? [{ ...level, entity }] : [];
@@ -1122,20 +1138,20 @@ export function riskDayCards(hass, risks, day) {
       visibility: [
         {
           condition: "or",
-          conditions: levels.map(({ entity }) => ({
+          conditions: levels.map(({ entity, hidden }) => ({
             condition: "state",
             entity,
-            state_not: [NOT_COVERED],
+            state_not: hidden,
           })),
         },
       ],
     },
-    ...levels.flatMap(({ name, entity, colors }) =>
+    ...levels.flatMap(({ name, entity, colors, hidden }) =>
       colorByState(
         tile(hass, entity, { name, grid_options: { columns: TILE_COLUMNS } }),
         entity,
         colors,
-        [NOT_COVERED],
+        hidden,
       ),
     ),
   ];
