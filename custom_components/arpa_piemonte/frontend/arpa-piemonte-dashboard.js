@@ -1199,6 +1199,32 @@ export function riskDayCards(hass, risks, day) {
 }
 
 /**
+ * Return the risks of a day as one column of the view, in the section of the
+ * risks across two: its name and its risks two by two, as tall as the other
+ * day beside it. Shown while its bulletin covers the day, as its name.
+ *
+ * @param {Hass} hass
+ * @param {Risks} risks
+ * @param {string} day e.g. "tomorrow"
+ * @returns {Card[]}
+ */
+export function riskDayColumn(hass, risks, day) {
+  const cards = riskDayCards(hass, risks, day);
+  if (!cards.length) {
+    return [];
+  }
+  const [{ visibility, ...heading }, ...levels] = cards;
+  return [
+    {
+      type: "vertical-stack",
+      cards: [heading, { type: "grid", columns: 2, square: false, cards: levels }],
+      visibility,
+      grid_options: { columns: 12 },
+    },
+  ];
+}
+
+/**
  * Return the cards of the earthquakes near a municipality: their number, as
  * wide as the other risks and green without any, and a map of those within
  * the radius, each marked with its magnitude.
@@ -1245,9 +1271,10 @@ export function earthquakeCards(hass, risks) {
  *
  * @param {Hass} hass
  * @param {Risks} risks
+ * @param {boolean} [wide] Whether it takes two columns of the view: each day in one.
  * @returns {Section}
  */
-export function risksSection(hass, risks) {
+export function risksSection(hass, risks, wide = false) {
   /** @param {string} key */
   const sensor = (key) => risks.entity("sensor", key);
   /**
@@ -1281,7 +1308,9 @@ export function risksSection(hass, risks) {
       ...colored("highest_alert", ALERT_COLORS),
       ...colored("current_danger", ALERT_COLORS),
       ...colored("operational_phase", PHASE_COLORS),
-      ...DAYS.flatMap((day) => riskDayCards(hass, risks, day)),
+      ...DAYS.flatMap((day) =>
+        wide ? riskDayColumn(hass, risks, day) : riskDayCards(hass, risks, day),
+      ),
       ...earthquakeCards(hass, risks),
     ],
   };
@@ -1303,11 +1332,10 @@ const MAX_VIEW_COLUMNS = 4;
  * @returns {Section[]}
  */
 export function risksSections(hass, risks) {
-  const section = risksSection(hass, risks);
   const { on, off } = screenConditions(ULTRA_WIDE_SCREEN);
   return [
-    { ...section, column_span: 2, visibility: on },
-    { ...section, visibility: off },
+    { ...risksSection(hass, risks, true), column_span: 2, visibility: on },
+    { ...risksSection(hass, risks), visibility: off },
   ];
 }
 

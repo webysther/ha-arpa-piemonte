@@ -21,6 +21,8 @@ import {
   municipalitiesOf,
   municipalityEntries,
   numberOf,
+  riskDayCards,
+  riskDayColumn,
   risksSection,
   slugify,
   stationCode,
@@ -179,7 +181,13 @@ describe("dashboard", () => {
         [2, "(min-width: 2216px)"],
         [undefined, "not all and (min-width: 2216px)"],
       ]);
-      assert.deepEqual(view.sections[0].cards, view.sections[1].cards);
+      // Each day in a column
+      assert.deepEqual(
+        view.sections[0].cards
+          .filter((card) => card.type === "vertical-stack")
+          .map((card) => card.cards[0].heading),
+        ["Today", "Tomorrow"],
+      );
     }
     // Several stations: one column each
     assert.deepEqual(
@@ -465,6 +473,32 @@ describe("risks", () => {
       cardsFor(risksOfPray(), prayRisk("snow_risk_level_today")).at(-1).visibility[0].state_not,
       ["green", "yellow", "orange", "red", "unknown"],
     );
+  });
+
+  it("show each day in a column of the view, in the section across two", () => {
+    const [today] = riskDayColumn(homeAssistant(), risksIn(homeAssistant(), "pray_risks"), "today");
+    const [heading, ...levels] = riskDayCards(
+      homeAssistant(),
+      risksIn(homeAssistant(), "pray_risks"),
+      "today",
+    );
+    const { visibility, ...shown } = heading;
+
+    assert.deepEqual(today, {
+      type: "vertical-stack",
+      cards: [shown, { type: "grid", columns: 2, square: false, cards: levels }],
+      visibility,
+      grid_options: { columns: 12 },
+    });
+  });
+
+  it("have no column for a day without risks", () => {
+    const hass = homeAssistant();
+    hass.entities = Object.fromEntries(
+      Object.entries(hass.entities).filter(([id]) => !id.endsWith("_today")),
+    );
+
+    assert.deepEqual(riskDayColumn(hass, risksIn(hass, "pray_risks"), "today"), []);
   });
 
   it("speak the language of the user", () => {
