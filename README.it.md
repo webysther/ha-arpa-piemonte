@@ -246,6 +246,11 @@ La maggior parte delle risposte è un `304 Not Modified`, senza scaricamento.
 - **Nessuna entità di terremoti, ondate di calore o valanghe**: con la
   posizione delle stazioni, un comune le cui stazioni sono state tutte rimosse
   non ha una posizione.
+- **Una scheda mostra un errore di configurazione dopo un aggiornamento o un
+  riavvio**: la pagina si è aperta mentre Home Assistant si avviava, prima che
+  l'integrazione offrisse la sua scheda, e una pagina carica le schede delle
+  integrazioni solo quando si apre: ricaricala (nell'app di Home Assistant,
+  trascina la dashboard verso il basso).
 - Altrimenti, scarica la diagnostica (i tre puntini del comune nella pagina
   dell'integrazione, o la pagina del dispositivo della stazione) e apri una
   [segnalazione](https://github.com/webysther/ha-arpa-piemonte/issues) con la

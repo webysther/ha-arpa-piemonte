@@ -253,6 +253,11 @@ Die meisten Antworten sind ein `304 Not Modified`, ohne Download.
 - **Keine Entität für Erdbeben, Hitzewelle oder Lawinen**: Mit der Position
   der Stationen hat eine Gemeinde, deren Stationen alle entfernt wurden, keine
   Position.
+- **Eine Karte zeigt nach einem Update oder Neustart einen Konfigurationsfehler**:
+  die Seite wurde geöffnet, während Home Assistant startete, bevor die Integration
+  ihre Karte anbot, und eine Seite lädt die Karten der Integrationen nur beim
+  Öffnen: Lade sie neu (in der Home-Assistant-App das Dashboard nach unten
+  ziehen).
 - Andernfalls lade die Diagnosedaten herunter (das Drei-Punkte-Menü der
   Gemeinde auf der Seite der Integration oder die Seite des Geräts der
   Station) und eröffne ein

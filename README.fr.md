@@ -255,6 +255,11 @@ La plupart des réponses sont un `304 Not Modified`, sans téléchargement.
 - **Aucune entité de séisme, de canicule ou d'avalanche** : avec la position
   des stations, une commune dont toutes les stations ont été supprimées n'a
   pas de position.
+- **Une carte affiche une erreur de configuration après une mise à jour ou un
+  redémarrage** : la page s'est ouverte pendant que Home Assistant démarrait,
+  avant que l'intégration ne propose sa carte, et une page ne charge les cartes
+  des intégrations qu'à son ouverture : rechargez-la (dans l'application Home
+  Assistant, tirez le tableau de bord vers le bas).
 - Sinon, téléchargez les diagnostics (les trois points de la commune sur la
   page de l'intégration, ou la page de l'appareil de la station) et ouvrez
   une [issue](https://github.com/webysther/ha-arpa-piemonte/issues) avec eux

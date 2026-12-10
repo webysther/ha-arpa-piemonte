@@ -6,6 +6,11 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The README's Troubleshooting tells why a card can show a configuration error
+  after an update or a restart, and that reloading the page brings it back.
+
 ## [2026.12.2] - 2026-12-10
 
 ### Fixed

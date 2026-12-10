@@ -241,6 +241,10 @@ Most answers are a `304 Not Modified`, without a download.
   the page of the widget on the Arpa website.
 - **No earthquake, heat wave or avalanche entity**: with the position of the
   stations, a municipality whose stations were all removed has no position.
+- **A card shows "Configuration error" after an update or a restart**: the page
+  opened while Home Assistant was starting, before the integration offered its
+  card, and a page loads the cards of the integrations only when it opens: reload
+  it (in the Home Assistant app, pull the dashboard down).
 - Otherwise, download the diagnostics (the three dots of the municipality on
   the page of the integration, or the page of the device of the station) and
   open an

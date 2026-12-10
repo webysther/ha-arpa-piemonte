@@ -246,6 +246,11 @@ La mayoría de las respuestas son un `304 Not Modified`, sin descarga.
 - **Ninguna entidad de terremotos, olas de calor o aludes**: con la posición
   de las estaciones, un municipio cuyas estaciones se eliminaron todas no tiene
   posición.
+- **Una tarjeta muestra un error de configuración tras una actualización o un
+  reinicio**: la página se abrió mientras Home Assistant arrancaba, antes de que
+  la integración ofreciera su tarjeta, y una página carga las tarjetas de las
+  integraciones solo al abrirse: recárgala (en la app de Home Assistant, desliza
+  el panel hacia abajo).
 - Si no, descarga los diagnósticos (los tres puntos del municipio en la página
   de la integración, o la página del dispositivo de la estación) y abre un
   [issue](https://github.com/webysther/ha-arpa-piemonte/issues) con ellos y un
