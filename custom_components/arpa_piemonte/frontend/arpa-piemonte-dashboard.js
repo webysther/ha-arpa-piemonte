@@ -51,6 +51,9 @@
  *   Load texts of an integration into the frontend, and return them with the others.
  * @property {(message: Record<string, unknown>) => Promise<any>} [callWS]
  *   A command of the websocket API of Home Assistant.
+ * @property {"docked" | "auto" | "always_hidden"} [dockedSidebar]
+ *   The sidebar of the user: open, collapsed to its icons, or hidden.
+ * @property {boolean} [kioskMode] Whether the frontend shows no sidebar.
  *
  * @typedef {Record<string, any>} Card A card configuration.
  * @typedef {{ type: string, column_span?: number, visibility?: Card[], cards: Card[] }} Section
@@ -942,44 +945,89 @@ export const ALONE_COLUMN_SPAN = 2;
 
 /**
  * The tiles on a row of the section of the only station, across two columns
- * of the view: they fit with their names (the choice of the maintainer).
+ * of the view at least ``READABLE_COLUMN`` wide: they fit with their names
+ * (the choice of the maintainer).
  */
 export const WIDE_ROW_TILES = 5;
 
 /**
- * The narrowest column of the view in which the section of the only station,
- * across two columns, shows five tiles on a row with their names: about 180
- * px each, 8 px apart.
+ * The tiles on a row of that section on narrower columns, where five would
+ * cut their names: about 170 px each from 320 px columns.
+ */
+export const CROWDED_ROW_TILES = 4;
+
+/**
+ * The narrowest column of the view on which two columns hold five tiles
+ * with their names, about 180 px each, 8 px apart: 5 × 180 + 4 × 8 = 932 px,
+ * no more than 2 × 450 px and the gap of 32 px between them.
  */
 const READABLE_COLUMN = 450;
 
-/** The space between the columns of a sections view, and at its edges, in px. */
-const VIEW_GAP = 32;
-
-/** The width of the sidebar of Home Assistant, when open, in px. */
-const SIDEBAR = 256;
+/**
+ * The columns of the view when they reach ``READABLE_COLUMN``: three columns
+ * never do, as the view has four from 4 × 352 + 32 px beside the sidebar,
+ * when three would be 437 px; four do from 4 × 482 + 32 px.
+ */
+const READABLE_COLUMNS = 4;
 
 /**
- * Return the media query of the screens on which a sections view has a number
- * of readable columns, with the sidebar open.
- *
- * @param {number} columns
+ * The narrowest column of a sections view, in px: its `--column-min-width`
+ * (hui-sections-view.ts).
  */
-function screenFor(columns) {
-  return `(min-width: ${columns * (READABLE_COLUMN + VIEW_GAP) + VIEW_GAP + SIDEBAR}px)`;
+const COLUMN_MIN_WIDTH = 320;
+
+/**
+ * The space between the columns of a sections view, and at its edges, in px:
+ * its `--column-gap` (hui-sections-view.ts).
+ */
+const VIEW_GAP = 32;
+
+/**
+ * The width of the sidebar of Home Assistant by its state, in px
+ * (home-assistant-main.ts): open, collapsed to its icons, hidden.
+ */
+const SIDEBAR_WIDTHS = { docked: 256, auto: 56, always_hidden: 0 };
+
+/**
+ * Return the width of the sidebar of the user, as the dashboard is generated:
+ * none in kiosk mode. Below 871 px the sidebar is a drawer, but so narrow a
+ * screen has fewer columns than any query of the dashboard asks.
+ *
+ * @param {Hass} hass
+ */
+function sidebarWidth(hass) {
+  if (hass.kioskMode) {
+    return 0;
+  }
+  return SIDEBAR_WIDTHS[hass.dockedSidebar] ?? SIDEBAR_WIDTHS.docked;
 }
 
 /**
- * The screens on which the only station takes two columns beside its risks:
- * three readable columns, from 1734 px.
+ * Return the media query of the screens on which a sections view has a number
+ * of columns, as Home Assistant counts them: the width of the view, without
+ * the sidebar, less its edges, plus a gap, by the narrowest column plus a gap.
+ * With a width, the columns are at least as wide.
+ *
+ * @param {Hass} hass
+ * @param {number} columns
+ * @param {number} [columnWidth]
  */
-export const WIDE_SCREEN = screenFor(3);
+export function screenFor(hass, columns, columnWidth = COLUMN_MIN_WIDTH) {
+  const width = columns * (columnWidth + VIEW_GAP) + VIEW_GAP + sidebarWidth(hass);
+  return `(min-width: ${width}px)`;
+}
 
 /**
- * The screens on which the risks take two columns too, as on a 4K screen: four
- * readable columns, from 2216 px.
+ * The columns of the view from which the only station takes two columns
+ * beside its risks: from 1344 px with the sidebar open, 1144 px collapsed.
  */
-export const ULTRA_WIDE_SCREEN = screenFor(4);
+const WIDE_COLUMNS = 3;
+
+/**
+ * The columns of the view from which the risks take two columns too: from
+ * 1696 px with the sidebar open, 1496 px collapsed.
+ */
+const ULTRA_WIDE_COLUMNS = 4;
 
 /**
  * Return the conditions that show a section on the screens of a media query,
@@ -1066,9 +1114,10 @@ export function stationSection(hass, station) {
 
 /**
  * Return the section of the only station of a municipality on a wide screen,
- * across two columns of the view: its tiles in a grid of their own, five on a
- * row, so that the charts start on a row of their own; then its gauge beside
- * the chart of the level, and its charts two by two.
+ * across two columns of the view: its tiles in a grid of their own, so that
+ * the charts start on a row of their own, five on a row where they fit with
+ * their names and four on narrower columns; then its gauge beside the chart
+ * of the level, and its charts two by two.
  *
  * @param {Hass} hass
  * @param {Station} station
@@ -1076,21 +1125,25 @@ export function stationSection(hass, station) {
  */
 export function wideStationSection(hass, station) {
   const tiles = stationTiles(hass, station);
+  const readable = screenConditions(screenFor(hass, READABLE_COLUMNS, READABLE_COLUMN));
+  /** @param {number} columns */
+  const grid = (columns) => ({
+    type: "grid",
+    columns,
+    square: false,
+    cards: tiles,
+    grid_options: { columns: "full" },
+  });
   return {
     type: "grid",
     column_span: ALONE_COLUMN_SPAN,
-    visibility: screenConditions(WIDE_SCREEN).on,
+    visibility: screenConditions(screenFor(hass, WIDE_COLUMNS)).on,
     cards: [
       stationHeading(station),
       ...(tiles.length
         ? [
-            {
-              type: "grid",
-              columns: WIDE_ROW_TILES,
-              square: false,
-              cards: tiles,
-              grid_options: { columns: "full" },
-            },
+            { ...grid(WIDE_ROW_TILES), visibility: readable.on },
+            { ...grid(CROWDED_ROW_TILES), visibility: readable.off },
           ]
         : []),
       ...stationGaugeAndCharts(hass, station),
@@ -1116,7 +1169,7 @@ export function stationSections(hass, station, alone) {
     wideStationSection(hass, station),
     {
       ...stationSection(hass, station),
-      visibility: screenConditions(WIDE_SCREEN).off,
+      visibility: screenConditions(screenFor(hass, WIDE_COLUMNS)).off,
     },
   ];
 }
@@ -1394,7 +1447,7 @@ const MAX_VIEW_COLUMNS = 4;
  * @returns {Section[]}
  */
 export function risksSections(hass, risks) {
-  const { on, off } = screenConditions(ULTRA_WIDE_SCREEN);
+  const { on, off } = screenConditions(screenFor(hass, ULTRA_WIDE_COLUMNS));
   return [
     { ...risksSection(hass, risks, true, on), column_span: 2, visibility: on },
     { ...risksSection(hass, risks, false, off), visibility: off },

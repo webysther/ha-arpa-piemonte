@@ -170,9 +170,26 @@ describe("dashboard", () => {
     const pray = generateView({ entry_id: "pray_entry" }, homeAssistant());
 
     assert.deepEqual(columnsOf(pray).slice(2), [
-      [2, "(min-width: 1734px)"],
-      [undefined, "not all and (min-width: 1734px)"],
+      [2, "(min-width: 1344px)"],
+      [undefined, "not all and (min-width: 1344px)"],
     ]);
+  });
+
+  it("counts the columns of the view as Home Assistant does, without the sidebar of the user", () => {
+    // Three columns of 320 px, 32 px apart and from the edges, beside the sidebar
+    for (const [sidebar, width] of [
+      [{}, 1344],
+      [{ dockedSidebar: "docked" }, 1344],
+      [{ dockedSidebar: "auto" }, 1144],
+      [{ dockedSidebar: "always_hidden" }, 1088],
+      [{ dockedSidebar: "docked", kioskMode: true }, 1088],
+    ]) {
+      const pray = generateView({ entry_id: "pray_entry" }, { ...homeAssistant(), ...sidebar });
+
+      assert.deepEqual(columnsOf(pray)[2], [2, `(min-width: ${width}px)`]);
+      // Four columns for the risks
+      assert.deepEqual(columnsOf(pray)[0], [2, `(min-width: ${width + 352}px)`]);
+    }
   });
 
   it("gives two columns to the risks on an ultra-wide screen, with any number of stations", () => {
@@ -180,8 +197,8 @@ describe("dashboard", () => {
       const view = generateView({ entry_id: entry }, homeAssistant());
 
       assert.deepEqual(columnsOf(view).slice(0, 2), [
-        [2, "(min-width: 2216px)"],
-        [undefined, "not all and (min-width: 2216px)"],
+        [2, "(min-width: 1696px)"],
+        [undefined, "not all and (min-width: 1696px)"],
       ]);
       // Each day in a column
       assert.deepEqual(
@@ -878,25 +895,31 @@ describe("section of the only station of a municipality, on a wide screen", () =
     assert.equal(wide().column_span, 2);
   });
 
-  it("has its tiles in a grid of their own, five on a row, then the gauge and the charts", () => {
-    const [heading, grid, ...others] = wide().cards;
+  it("has its tiles in a grid of their own, five on a row where they fit, then the gauge and the charts", () => {
+    const [heading, five, four, ...others] = wide().cards;
 
     assert.equal(heading.heading, "Pray Sessera");
-    assert.deepEqual(
-      { ...grid, cards: undefined },
-      {
-        type: "grid",
-        columns: 5,
-        square: false,
-        cards: undefined,
-        grid_options: { columns: "full" },
-      },
-    );
-    // The tiles, with the variants of their colors
-    assert.deepEqual(
-      grid.cards,
-      sectionOf("pray").cards.filter((card) => card.type === "tile"),
-    );
+    for (const [grid, columns, mediaQuery] of [
+      [five, 5, "(min-width: 2216px)"],
+      [four, 4, "not all and (min-width: 2216px)"],
+    ]) {
+      assert.deepEqual(
+        { ...grid, cards: undefined },
+        {
+          type: "grid",
+          columns,
+          square: false,
+          cards: undefined,
+          grid_options: { columns: "full" },
+          visibility: [{ condition: "screen", media_query: mediaQuery }],
+        },
+      );
+      // The tiles, with the variants of their colors
+      assert.deepEqual(
+        grid.cards,
+        sectionOf("pray").cards.filter((card) => card.type === "tile"),
+      );
+    }
     assert.deepEqual(
       others.map((card) => [card.type, card.grid_options.columns]),
       [
@@ -906,6 +929,13 @@ describe("section of the only station of a municipality, on a wide screen", () =
         ["picture-entity", 12],
       ],
     );
+  });
+
+  it("has five tiles on a row from four columns of 450 px, beside the sidebar of the user", () => {
+    const hass = { ...homeAssistant(), dockedSidebar: "auto" };
+    const [, five] = wide("pray", hass).cards;
+
+    assert.equal(five.visibility[0].media_query, "(min-width: 2016px)");
   });
 
   it("has no grid without tiles", () => {

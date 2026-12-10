@@ -6,6 +6,16 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Dashboard: the only station of a municipality takes two columns as soon
+  as Home Assistant shows three, and the natural risks as soon as it shows
+  four, with the sidebar collapsed or hidden too, as on an iPad Pro in
+  landscape; the readings of the station are four on a row where five would
+  cut their names.
+- Dashboard: the map of the earthquakes nearby is built once, and loads
+  faster on a wide screen.
+
 ## [2026.12.1] - 2026-12-10
 
 ### Changed

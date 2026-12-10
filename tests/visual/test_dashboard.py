@@ -19,7 +19,7 @@ from tests import (
     setup_integration,
     station_subentry,
 )
-from tests.visual import LAPTOP, PHONE, UHD, differs, screenshot
+from tests.visual import IPAD_LANDSCAPE, LAPTOP, PHONE, UHD, differs, screenshot
 
 pytestmark = pytest.mark.visual
 
@@ -35,8 +35,8 @@ async def test_one_station(
     """Pray, with one station and earthquakes nearby.
 
     On a laptop, the station across two columns of the view, its readings
-    five on a row; on 4K, the risks across two columns too, today beside
-    tomorrow, the earthquakes and their map with today; on a phone, one
+    four on a row; on 4K, five, and the risks across two columns too, today
+    beside tomorrow, the earthquakes and their map with today; on a phone, one
     column.
     """
     await setup_integration(hass, mock_config_entry)
@@ -50,6 +50,20 @@ async def test_one_station(
         )
         for width in (PHONE, LAPTOP, UHD)
     ]
+    # An iPad Pro 13 in landscape, its sidebar collapsed: three columns
+    problems.append(
+        differs(
+            "dashboard-one-station-ipad",
+            await screenshot(
+                browser,
+                frontend_url,
+                "/lovelace/pray",
+                hass_access_token,
+                IPAD_LANDSCAPE,
+                {"dockedSidebar": "auto"},
+            ),
+        )
+    )
 
     assert not [problem for problem in problems if problem]
 

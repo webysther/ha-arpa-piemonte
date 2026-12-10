@@ -289,6 +289,13 @@ Users' automations and dashboards depend on what the integration exposes.
   screenshots: write them again with `UPDATE_SCREENSHOTS=1`, look at each,
   and commit them with the change. The ones that differ are written to
   `tests/visual/results/` (ignored), with the difference.
+- `tests/visual/test_layouts.py` opens the dashboard on the width of every
+  device of Chrome DevTools, in both orientations, and of the desktops
+  (`devices.py`), with the sidebar open, collapsed and hidden: the sections
+  must take every column Home Assistant shows, without a hole or a section
+  wider than the view, and the tiles of the station across two columns must
+  show their names whole. The dashboard counts the columns as Home Assistant
+  does (`screenFor`), beside the sidebar of the user (`dockedSidebar`).
 - Home Assistant updates the `last_reported` of the state it has when it is
   written again: keep the value before, and move the clock, to check that
   nothing was written.
