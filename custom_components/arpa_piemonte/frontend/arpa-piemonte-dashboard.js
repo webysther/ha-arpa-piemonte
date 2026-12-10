@@ -53,7 +53,7 @@
  *   A command of the websocket API of Home Assistant.
  *
  * @typedef {Record<string, any>} Card A card configuration.
- * @typedef {{ type: string, cards: Card[] }} Section A section of a sections view.
+ * @typedef {{ type: string, column_span?: number, cards: Card[] }} Section A section of a sections view.
  */
 
 /** The integration whose entities the dashboard shows. */
@@ -98,9 +98,35 @@ export const ALERT_COLORS = Object.fromEntries(
 
 /**
  * Color of each operational phase of a municipality, as the legend of the
- * widget of Arpa; none (white in the legend), without color.
+ * widget of Arpa; none, white in the legend, green as the other risks without
+ * alert (the choice of the maintainer).
  */
-export const PHASE_COLORS = { attention: "#c7fff0", pre_alarm: "#cc99ff", alarm: "#7030a0" };
+export const PHASE_COLORS = {
+  none: LEVEL_COLORS[0],
+  attention: "#c7fff0",
+  pre_alarm: "#cc99ff",
+  alarm: "#7030a0",
+};
+
+/**
+ * Color of the number of the earthquakes nearby: none, green as the risks
+ * without alert; any other number, without color.
+ */
+export const EARTHQUAKE_COLORS = { 0: LEVEL_COLORS[0] };
+
+/**
+ * Color of a rain without any: green as the risks without alert; any other
+ * amount, without color. Home Assistant writes the 0 of a decimal as "0.0",
+ * and the 0 of a whole number as "0".
+ */
+export const NO_RAIN_COLORS = { 0: LEVEL_COLORS[0], "0.0": LEVEL_COLORS[0] };
+
+/** The colors of the readings that have them, by the key of their sensor. */
+export const READING_COLORS = {
+  rain_1h: NO_RAIN_COLORS,
+  rain_3h: NO_RAIN_COLORS,
+  rain_24h: NO_RAIN_COLORS,
+};
 
 /**
  * Color of each avalanche danger, the European scale of EAWS, as the alert maps
@@ -904,33 +930,56 @@ export function chartPicture(entity) {
 }
 
 /**
+ * The columns of the view the section of the only station of a municipality
+ * takes: with its risks, the three columns of the view (the choice of the
+ * maintainer).
+ */
+export const ALONE_COLUMN_SPAN = 2;
+
+/**
  * Return the section of a station: its heading; for a hydrometer, its level
  * status in its color and the gauge of its level with the thresholds (without
- * threshold, the tile of the level); the tiles of its readings; and its charts.
+ * threshold, the tile of the level); the tiles of its readings, the rains
+ * green without any; and its charts.
+ *
+ * The only station of a municipality takes two columns of the view: its
+ * charts two by two, and its level after the tiles of its readings, beside
+ * the chart of the level. On a screen of one column, Home Assistant narrows
+ * the section to it, as the section of any station.
  *
  * @param {Hass} hass
  * @param {Station} station
+ * @param {boolean} [alone] Whether it is the only station of its municipality.
  * @returns {Section}
  */
-export function stationSection(hass, station) {
+export function stationSection(hass, station, alone = false) {
   const levelStatus = station.entity("sensor", "level_status");
   // A hydrometer has a flood risk only with a threshold: its status is unknown otherwise
   const hasThresholds = station.entity("binary_sensor", "flood_risk") !== undefined;
   const level = station.entity("sensor", "level");
   const gauge = levelGauge(hass, station);
   const wide = { grid_options: { columns: 12 } };
+  // Across the section: its 12 columns in one column of the view, its 24 in two
+  const status = alone ? { grid_options: { columns: "full" } } : wide;
+  const levelCards = gauge ? [{ ...gauge, ...wide }] : level ? [tile(hass, level, wide)] : [];
+  const readings = Object.entries(READINGS).flatMap(([key, columns]) => {
+    const entity = station.entity("sensor", key);
+    if (!entity) {
+      return [];
+    }
+    const card = tile(hass, entity, { grid_options: { columns } });
+    const colors = READING_COLORS[/** @type {keyof typeof READING_COLORS} */ (key)];
+    return colors ? colorByState(card, entity, colors) : [card];
+  });
   return {
     type: "grid",
+    ...(alone ? { column_span: ALONE_COLUMN_SPAN } : {}),
     cards: [
       stationHeading(station),
       ...(levelStatus && hasThresholds
-        ? colorByState(tile(hass, levelStatus, wide), levelStatus, LEVEL_STATUS_COLORS)
+        ? colorByState(tile(hass, levelStatus, status), levelStatus, LEVEL_STATUS_COLORS)
         : []),
-      ...(gauge ? [{ ...gauge, ...wide }] : level ? [tile(hass, level, wide)] : []),
-      ...Object.entries(READINGS).flatMap(([key, columns]) => {
-        const entity = station.entity("sensor", key);
-        return entity ? [tile(hass, entity, { grid_options: { columns } })] : [];
-      }),
+      ...(alone ? [...readings, ...levelCards] : [...levelCards, ...readings]),
       ...CHARTS.flatMap((key) => {
         const entity = station.entity("image", key);
         return entity ? [chartPicture(entity)] : [];
@@ -998,8 +1047,9 @@ export function riskDayCards(hass, risks, day) {
 }
 
 /**
- * Return the cards of the earthquakes near a municipality: their number, and a
- * map of those within the radius, each marked with its magnitude.
+ * Return the cards of the earthquakes near a municipality: their number, as
+ * wide as the other risks and green without any, and a map of those within
+ * the radius, each marked with its magnitude.
  *
  * @param {Hass} hass
  * @param {Risks} risks
@@ -1009,7 +1059,9 @@ export function earthquakeCards(hass, risks) {
   const count = risks.entity("sensor", "nearby_earthquakes");
   const earthquakes = risks.entities("geo_location", "earthquake");
   return [
-    ...(count ? [tile(hass, count, { grid_options: { columns: 12 } })] : []),
+    ...(count
+      ? colorByState(tile(hass, count, { grid_options: { columns: 6 } }), count, EARTHQUAKE_COLORS)
+      : []),
     ...(earthquakes.length
       ? [
           {
@@ -1078,19 +1130,20 @@ export function risksSection(hass, risks) {
 
 /**
  * Return the view of a municipality: the section of its risks, then a section
- * for each of its stations.
+ * for each of its stations; its only station takes two columns.
  *
  * @param {Hass} hass
  * @param {Station[]} stations
  * @param {Risks} [risks]
  */
 export function municipalityView(hass, stations, risks) {
+  const alone = stations.length === 1;
   return {
     type: "sections",
     max_columns: 3,
     sections: [
       ...(risks ? [risksSection(hass, risks)] : []),
-      ...stations.map((station) => stationSection(hass, station)),
+      ...stations.map((station) => stationSection(hass, station, alone)),
     ],
   };
 }

@@ -67,6 +67,10 @@ const sectionOf = (id, hass = homeAssistant()) => stationSection(hass, stationIn
 /** Return the cards of a section for an entity. */
 const cardsFor = (section, entity) => section.cards.filter((card) => card.entity === entity);
 
+/** Return the first card of each entity, without the variants of its colors. */
+const firstOfEach = (cards) =>
+  cards.filter((card, index) => cards.findIndex((other) => other.entity === card.entity) === index);
+
 /** Return the risks of a Home Assistant by the ID of their device. */
 const risksIn = (hass, id) => findRisks(hass).find((risks) => risks.device.id === id);
 
@@ -150,6 +154,20 @@ describe("dashboard", () => {
     assert.deepEqual(
       view.sections.map((section) => section.cards[0].heading),
       ["Natural risks", "Baceno Devero", "Alpe Devero"],
+    );
+  });
+
+  it("gives two columns to the only station of a municipality", () => {
+    const pray = generateView({ entry_id: "pray_entry" }, homeAssistant());
+    const baceno = generateView({ entry_id: "baceno_entry" }, homeAssistant());
+
+    assert.deepEqual(
+      pray.sections.map((section) => section.column_span),
+      [undefined, 2],
+    );
+    assert.deepEqual(
+      baceno.sections.map((section) => section.column_span),
+      [undefined, undefined, undefined],
     );
   });
 
@@ -346,10 +364,12 @@ describe("risks", () => {
     assert.deepEqual(danger[0].grid_options, { columns: 6 });
     assert.deepEqual(
       phase.map((card) => card.color),
-      ["#c7fff0", "#cc99ff", "#7030a0", undefined],
+      ["#90c985", "#c7fff0", "#cc99ff", "#7030a0", undefined],
     );
-    // No phase, as not evaluated, unknown or unavailable: without color, shown
-    assert.deepEqual(phase[3].visibility, [
+    // No phase, green as the risks without alert
+    assert.deepEqual(phase[0].visibility[0].state, "none");
+    // Unknown or unavailable: without color, shown
+    assert.deepEqual(phase[4].visibility, [
       {
         condition: "state",
         entity: prayRisk("operational_phase"),
@@ -476,14 +496,18 @@ describe("other risks", () => {
     ]);
   });
 
-  it("show the earthquakes nearby, and a map of them marked with their magnitude", () => {
-    const [count, map] = earthquakeCards(
+  it("show the earthquakes nearby, green without any, and a map of them marked with their magnitude", () => {
+    const [none, count, map] = earthquakeCards(
       homeAssistant(),
       risksIn(homeAssistant(), "vinadio_risks"),
     );
 
-    assert.deepEqual(count.entity, vinadioRisk("nearby_earthquakes"));
-    assert.deepEqual(count.grid_options, { columns: 12 });
+    assert.deepEqual(none.entity, vinadioRisk("nearby_earthquakes"));
+    assert.deepEqual(none.grid_options, { columns: 6 });
+    assert.deepEqual([none.color, none.visibility[0].state], ["#90c985", "0"]);
+    // Any other number, without color
+    assert.deepEqual(count.color, undefined);
+    assert.deepEqual(count.visibility[0].state_not, ["0"]);
     assert.deepEqual(map, {
       type: "map",
       entities: ["261110081514", "261117064149"].map((event) => ({
@@ -502,7 +526,7 @@ describe("other risks", () => {
 
     assert.deepEqual(
       cards.map((card) => card.entity),
-      [prayRisk("nearby_earthquakes")],
+      Array(2).fill(prayRisk("nearby_earthquakes")),
     );
   });
 
@@ -534,7 +558,7 @@ describe("other risks", () => {
         ...Array(5).fill(prayRisk("heat_wave_today")),
         "Tomorrow",
         ...Array(5).fill(prayRisk("heat_wave_tomorrow")),
-        prayRisk("nearby_earthquakes"),
+        ...Array(2).fill(prayRisk("nearby_earthquakes")),
       ],
     );
   });
@@ -681,8 +705,8 @@ describe("section of a hydrometer", () => {
   });
 
   it("shows the readings, the three rains on a row", () => {
-    const tiles = sectionOf("pray").cards.filter(
-      (card) => card.type === "tile" && card.entity !== status,
+    const tiles = firstOfEach(
+      sectionOf("pray").cards.filter((card) => card.type === "tile" && card.entity !== status),
     );
 
     assert.deepEqual(
@@ -692,6 +716,56 @@ describe("section of a hydrometer", () => {
         ["rain_1h", 4],
         ["rain_3h", 4],
         ["rain_24h", 4],
+      ],
+    );
+  });
+
+  it("colors the rains green without any", () => {
+    const rain = entityId("pray", "sensor", "rain_1h");
+    const tiles = cardsFor(sectionOf("pray"), rain);
+
+    assert.deepEqual(
+      tiles.map((card) => [card.color, card.visibility[0].state ?? card.visibility[0].state_not]),
+      [
+        ["#90c985", "0"],
+        ["#90c985", "0.0"],
+        [undefined, ["0", "0.0"]],
+      ],
+    );
+  });
+});
+
+describe("section of the only station of a municipality", () => {
+  const status = entityId("pray", "sensor", "level_status");
+  const alone = (hass = homeAssistant()) => stationSection(hass, stationIn(hass, "pray"), true);
+
+  it("takes two columns, with the level status across them", () => {
+    const section = alone();
+
+    assert.equal(section.column_span, 2);
+    assert.deepEqual(cardsFor(section, status)[0].grid_options, { columns: "full" });
+  });
+
+  it("shows the level after the readings, beside the charts two by two", () => {
+    const cards = firstOfEach(
+      alone().cards.filter((card) => card.entity !== status && card.type !== "heading"),
+    );
+
+    assert.deepEqual(
+      cards.map((card) => [
+        card.type,
+        card.entity.split("_sessera_")[1],
+        card.grid_options.columns,
+      ]),
+      [
+        ["tile", "temperature", 6],
+        ["tile", "rain_1h", 4],
+        ["tile", "rain_3h", 4],
+        ["tile", "rain_24h", 4],
+        ["gauge", "level", 12],
+        ["picture-entity", "level_chart", 12],
+        ["picture-entity", "rain_chart", 12],
+        ["picture-entity", "temperature_chart", 12],
       ],
     );
   });
@@ -748,9 +822,9 @@ describe("section of a weather station", () => {
 
     assert.equal(section.cards[0].icon, "mdi:weather-partly-rainy");
     assert.deepEqual(
-      section.cards
-        .filter((card) => card.type === "tile")
-        .map((card) => card.entity.split("_lombarda_")[1]),
+      firstOfEach(section.cards.filter((card) => card.type === "tile")).map(
+        (card) => card.entity.split("_lombarda_")[1],
+      ),
       [
         "temperature",
         "humidity",

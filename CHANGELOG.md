@@ -6,6 +6,14 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboard: no operational phase, no earthquake nearby and no rain are
+  green, as the risks without alert, and the earthquakes nearby are as wide
+  as the other risks.
+- Dashboard: the only station of a municipality takes two columns, with its
+  charts two by two and its water level after its readings.
+
 ## [2026.12.0] - 2026-12-05
 
 ### Fixed
