@@ -623,6 +623,7 @@ describe("other risks", () => {
       })),
       default_zoom: 8,
       grid_options: { columns: "full" },
+      aspect_ratio: "2:1",
     });
     assert.equal(risksOfVinadio().cards.at(-1).type, "map");
   });

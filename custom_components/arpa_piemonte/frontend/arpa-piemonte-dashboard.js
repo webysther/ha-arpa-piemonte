@@ -1138,6 +1138,14 @@ export const HIDDEN_NOT_EVALUATED = ["avalanche"];
 const EARTHQUAKE_ZOOM = 8;
 
 /**
+ * The shape of the map of the earthquakes where no grid gives it its height,
+ * in the stack of the column of today: twice as wide as high, about the 4 rows
+ * (4 × 56 px + 3 × 8 px) of the map card in a section, on a column of the view
+ * of 450 to 500 px.
+ */
+const EARTHQUAKE_MAP_ASPECT_RATIO = "2:1";
+
+/**
  * Return the cards of the risks of a day: its name, the level of each risk of
  * the bulletin, the heat and the avalanche danger, in the colors of the alert
  * maps, named after the risk. Each shown while its bulletin covers the day:
@@ -1284,6 +1292,9 @@ export function earthquakeCards(hass, risks) {
             default_zoom: EARTHQUAKE_ZOOM,
             // Across the section, in one column of the view or two
             grid_options: { columns: "full" },
+            // In the column of today, a stack, as low as the map of the
+            // sections, whose grid gives it 4 rows; square without it
+            aspect_ratio: EARTHQUAKE_MAP_ASPECT_RATIO,
           },
         ]
       : []),

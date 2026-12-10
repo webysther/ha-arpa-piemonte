@@ -81,6 +81,8 @@ custom_components/arpa_piemonte/
 tests/             pytest-homeassistant-custom-component; the sources served by
                    aioclient_mock with unmodified files in tests/fixtures
 tests/frontend/    node:test tests of the dashboard strategy and the card
+tests/visual/      the dashboard and the card on the frontend of the tests, in
+                   Chromium, compared with the screenshots of screenshots/
 release.sh         releases, run by the maintainer
 docs/research.md   decisions, DPC parity, roadmap and what is still unverified
 ```
@@ -98,15 +100,19 @@ mypy                                   # strict, configured in pyproject.toml
 pytest --cov --cov-report=term-missing
 node --test "tests/frontend/*.test.mjs"   # the dashboard strategy and the card
 npx prettier --check .                    # the JavaScript and the YAML
+playwright install chromium               # once, for the visual tests
+pytest -m visual                          # the dashboard and the card in Chromium
+UPDATE_SCREENSHOTS=1 pytest -m visual     # write the references again
 ```
 
-CI runs them (`tests.yaml`, with a `node` job), with hassfest and the checks of the Marketplace
+CI runs them (`tests.yaml`, with a `node` job; the visual tests in `visual.yaml`,
+which keeps the screenshots that differ for 3 days), with hassfest and the checks of the Marketplace
 (`hacs/action`, in `validate.yaml`). Keep the coverage of
 `custom_components/arpa_piemonte` at 100%.
 
-To check the minimum version, run the tests in a scratch venv (Python 3.13)
-with `pytest-homeassistant-custom-component==0.13.232`, which pins Home
-Assistant 2025.4.0; the diagnostics tests fail there because of its harness.
+The tests run on the minimum version: the Home Assistant that
+`pytest-homeassistant-custom-component` pins (2026.10), with its frontend
+(`home-assistant-frontend`, pinned to the one of its `frontend/manifest.json`).
 
 ## The sources
 
@@ -202,8 +208,8 @@ Users' automations and dashboards depend on what the integration exposes.
   or splitting entries happens in `async_setup`, before they load, as
   `migration.py` does.
 - Supported Home Assistant: from the `homeassistant` version in `hacs.json`
-  (the file the Marketplace reads, under that name; 2025.4.0, the first with
-  `MEASUREMENT_ANGLE`) to the latest. Import the
+  (the file the Marketplace reads, under that name; 2026.10.0, the version of
+  the tests, the maintainer's choice) to the latest. Import the
   validation library both ways (`probatio` from 2026.9, `voluptuous` before).
   The device registry changed in 2026.8 (a device in one entry); see
   "Home Assistant, checked" in `docs/research.md`.
@@ -249,7 +255,7 @@ Users' automations and dashboards depend on what the integration exposes.
   with those of the legend of the widget (`PHASE_COLORS`), name the entities
   in the language of the user (`withTexts`), and gate what newer versions of
   Home Assistant have with `isAtLeast`: check each card option against the
-  frontend of 2025.4 (`home-assistant-frontend==20250401.0`). The Add
+  frontend of the tests (`home-assistant-frontend` in `requirements_test.txt`). The Add
   dashboard dialog lists custom strategies from 2026.5 only, and a strategy is
   generated again when its `registryDependencies` change from 2026.7; before,
   when the page loads.
@@ -276,6 +282,13 @@ Users' automations and dashboards depend on what the integration exposes.
   earthquakes (parametrize `earthquakes`), the heat waves of the 8 capitals and
   no avalanche bulletin, as in November; `serve_the_risks()` serves them again
   after `clear_requests()`, and `requested()` leaves the risks out.
+- The visual tests (`tests/visual/`, `pytest -m visual`, left out of the
+  plain run) serve the frontend of the tests to Chromium, in the dark theme,
+  at the time of the tests, with the earthquakes moved near Pray so that the
+  map shows. A change of the dashboard or of the card changes their
+  screenshots: write them again with `UPDATE_SCREENSHOTS=1`, look at each,
+  and commit them with the change. The ones that differ are written to
+  `tests/visual/results/` (ignored), with the difference.
 - Home Assistant updates the `last_reported` of the state it has when it is
   written again: keep the value before, and move the clock, to check that
   nothing was written.

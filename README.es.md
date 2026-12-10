@@ -98,7 +98,7 @@ de Home Assistant:
    enlace**, y añade `https://github.com/webysther/ha-arpa-piemonte`.
 2. Abre **Arpa Piemonte** e instálala.
 
-Home Assistant 2025.4 o posterior.
+Home Assistant 2026.10 o posterior.
 
 ## Configuración
 

@@ -246,6 +246,10 @@ One phase at a time; the maintainer commits and approves between phases.
 Read in the source of each version (2026-11-17), and run with the test suite
 on 2025.4.0 and 2026.10.
 
+Since 2026-12-10 the integration needs Home Assistant 2026.10, the version of
+the tests and of the visual tests (the maintainer's choice): what follows on
+the older versions is history.
+
 - **Subentries:** 2025.4 has everything the integration uses:
   `ConfigSubentryFlow` with `reconfigure`, `async_add_subentry`,
   `async_update_subentry`, `async_create_entry(subentries=...)`, and

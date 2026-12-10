@@ -8,6 +8,7 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 
 ### Changed
 
+- Arpa Piemonte needs Home Assistant 2026.10 or newer.
 - Dashboard: no operational phase, no earthquake nearby and no rain are
   green, as the risks without alert.
 - Dashboard: every tile has the same width, two on a row, the water level

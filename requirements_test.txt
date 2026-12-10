@@ -5,3 +5,8 @@ ruff==0.14.4
 # Requirements of the integration (manifest.json), not installed by the test harness
 aiometeo3r==0.1.0
 aioarpapiemonte==0.2.0
+# The frontend of the Home Assistant of the tests (its frontend/manifest.json), for
+# the visual tests of the dashboard and the card
+home-assistant-frontend==20260930.5
+# Drives Chromium for the visual tests (playwright install chromium)
+playwright==1.65.3

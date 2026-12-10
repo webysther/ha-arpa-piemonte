@@ -100,7 +100,7 @@ von Home Assistant:
    hinzu.
 2. Öffne **Arpa Piemonte** und installiere die Integration.
 
-Home Assistant 2025.4 oder neuer.
+Home Assistant 2026.10 oder neuer.
 
 ## Konfiguration
 
