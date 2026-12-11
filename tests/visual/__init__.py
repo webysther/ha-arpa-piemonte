@@ -44,7 +44,7 @@ IPAD_LANDSCAPE: Final = 1376
 """The width of an iPad Pro 13 in landscape (Chrome DevTools)."""
 
 UHD: Final = 2560
-"""The width of a 4K screen scaled to 150% (3840 / 1.5): three columns, the most."""
+"""The width of a 4K screen scaled to 150% (3840 / 1.5): four columns."""
 
 HEIGHT: Final = 1200
 """The height of the window; the screenshot takes the whole page."""

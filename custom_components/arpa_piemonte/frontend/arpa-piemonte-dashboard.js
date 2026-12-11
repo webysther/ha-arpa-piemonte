@@ -959,11 +959,16 @@ export const CROWDED_ROW_TILES = 4;
 /**
  * The narrowest column of the view on which two columns hold five tiles
  * with their names, about 180 px each, 8 px apart: 5 × 180 + 4 × 8 = 932 px,
- * no more than 2 × 450 px and the gap of 32 px between them. The three
- * columns of the view reach it from 3 × 482 + 32 px beside the sidebar, and
- * keep it on wider screens: they grow up to 500 px, without a fourth.
+ * no more than 2 × 450 px and the gap of 32 px between them.
  */
 const READABLE_COLUMN = 450;
+
+/**
+ * The columns of the view when they reach ``READABLE_COLUMN``: three columns
+ * never do, as the view has four from 4 × 352 + 32 px beside the sidebar,
+ * when three would be 437 px; four do from 4 × 482 + 32 px.
+ */
+const READABLE_COLUMNS = 4;
 
 /**
  * The narrowest column of a sections view, in px: its `--column-min-width`
@@ -1017,6 +1022,12 @@ export function screenFor(hass, columns, columnWidth = COLUMN_MIN_WIDTH) {
  * beside its risks: from 1344 px with the sidebar open, 1144 px collapsed.
  */
 const WIDE_COLUMNS = 3;
+
+/**
+ * The columns of the view from which the risks take two columns too: from
+ * 1696 px with the sidebar open, 1496 px collapsed.
+ */
+const ULTRA_WIDE_COLUMNS = 4;
 
 /**
  * Return the conditions that show a section on the screens of a media query,
@@ -1114,7 +1125,7 @@ export function stationSection(hass, station) {
  */
 export function wideStationSection(hass, station) {
   const tiles = stationTiles(hass, station);
-  const readable = screenConditions(screenFor(hass, WIDE_COLUMNS, READABLE_COLUMN));
+  const readable = screenConditions(screenFor(hass, READABLE_COLUMNS, READABLE_COLUMN));
   /** @param {number} columns */
   const grid = (columns) => ({
     type: "grid",
@@ -1180,6 +1191,14 @@ export const HIDDEN_NOT_EVALUATED = ["avalanche"];
 const EARTHQUAKE_ZOOM = 8;
 
 /**
+ * The shape of the map of the earthquakes: twice as wide as high, about the 4
+ * rows (4 × 56 px + 3 × 8 px) the map card takes in a section, on a column of
+ * the view of 450 to 500 px. In a stack or a conditional card no grid gives it
+ * its height, and the map is square without it.
+ */
+const EARTHQUAKE_MAP_ASPECT_RATIO = "2:1";
+
+/**
  * Return the cards of the risks of a day: its name, the level of each risk of
  * the bulletin, the heat and the avalanche danger, in the colors of the alert
  * maps, named after the risk. Each shown while its bulletin covers the day:
@@ -1241,15 +1260,126 @@ export function riskDayCards(hass, risks, day) {
 }
 
 /**
+ * @typedef {object} DayColumnOptions How the column of a day is shown.
+ * @property {Card[]} [others] Cards of the day too, as the earthquakes of today.
+ * @property {boolean} [across] Across the section, its risks four by four,
+ *   rather than in one of its two columns.
+ * @property {Card[]} [conditions] Conditions it is shown on too.
+ */
+
+/**
+ * Return the risks of a day as one column of the view, in the section of the
+ * risks across two: its name and its risks two by two, then other cards of the
+ * day, their tiles among its risks; or across the section, four by four. Shown
+ * while its bulletin covers the day, as its name; with other cards, only its
+ * name and its risks are hidden.
+ *
+ * @param {Hass} hass
+ * @param {Risks} risks
+ * @param {string} day e.g. "tomorrow"
+ * @param {DayColumnOptions} [options]
+ * @returns {Card[]}
+ */
+export function riskDayColumn(
+  hass,
+  risks,
+  day,
+  { others = [], across = false, conditions = [] } = {},
+) {
+  const cards = riskDayCards(hass, risks, day);
+  if (!cards.length) {
+    return [];
+  }
+  const [{ visibility, ...heading }, ...levels] = cards;
+  const tiles = others.filter((card) => card.type === "tile");
+  const shownOn = [...(others.length ? [] : visibility), ...conditions];
+  return [
+    {
+      type: "vertical-stack",
+      cards: [
+        others.length ? { ...heading, visibility } : heading,
+        { type: "grid", columns: across ? 4 : 2, square: false, cards: [...levels, ...tiles] },
+        ...others.filter((card) => card.type !== "tile"),
+      ],
+      ...(shownOn.length ? { visibility: shownOn } : {}),
+      grid_options: { columns: across ? "full" : 12 },
+    },
+  ];
+}
+
+/**
+ * Return the risks of today and tomorrow side by side, in the section of the
+ * risks across two columns: the earthquakes nearby in the column of today,
+ * those of the last 30 days; across the section without the risks of today.
+ *
+ * Today takes the whole section without tomorrow: when the options do not
+ * show it, and while the bulletin does not cover it, in the morning. Hidden
+ * cards are built all the same, so the two columns of today build their map
+ * only while they are shown.
+ *
+ * @param {Hass} hass
+ * @param {Risks} risks
+ * @param {Card[]} [screen] The conditions of the screen of the section.
+ * @returns {Card[]}
+ */
+export function riskDayColumns(hass, risks, screen) {
+  const [today, tomorrow] = DAYS;
+  const tomorrowColumn = riskDayColumn(hass, risks, tomorrow);
+  const tomorrowShown = tomorrowColumn[0]?.visibility;
+  /** @param {Card[]} conditions @param {boolean} across */
+  const todayColumn = (conditions, across) => {
+    const builtOn = [...(screen ?? []), ...conditions];
+    return riskDayColumn(hass, risks, today, {
+      others: earthquakeCards(hass, risks, builtOn.length ? builtOn : undefined),
+      across,
+      conditions,
+    });
+  };
+  if (!tomorrowShown) {
+    const alone = todayColumn([], true);
+    return alone.length ? alone : earthquakeCards(hass, risks, screen);
+  }
+  const beside = todayColumn(tomorrowShown, false);
+  if (!beside.length) {
+    return [...tomorrowColumn, ...earthquakeCards(hass, risks, screen)];
+  }
+  return [
+    ...beside,
+    ...tomorrowColumn,
+    ...todayColumn([{ condition: "not", conditions: tomorrowShown }], true),
+  ];
+}
+
+/**
+ * Return a card that Home Assistant builds only while the conditions of a
+ * screen hold, in a conditional card; the card itself without conditions.
+ * Hidden by its visibility, or by that of its section, a card is built all
+ * the same: a map would build its map, its tiles and its history.
+ *
+ * @param {Card[] | undefined} conditions
+ * @param {Card} card
+ * @returns {Card}
+ */
+function builtOnlyOn(conditions, card) {
+  if (!conditions) {
+    return card;
+  }
+  const { grid_options, ...inner } = card;
+  return { type: "conditional", conditions, card: inner, grid_options };
+}
+
+/**
  * Return the cards of the earthquakes near a municipality: their number, as
  * wide as the other risks and green without any, and a map of those within
  * the radius, each marked with its magnitude.
  *
  * @param {Hass} hass
  * @param {Risks} risks
+ * @param {Card[]} [screen] The conditions of the screen of the section: the map
+ *   is built only while they hold.
  * @returns {Card[]}
  */
-export function earthquakeCards(hass, risks) {
+export function earthquakeCards(hass, risks, screen) {
   const count = risks.entity("sensor", "nearby_earthquakes");
   const earthquakes = risks.entities("geo_location", "earthquake");
   return [
@@ -1262,7 +1392,7 @@ export function earthquakeCards(hass, risks) {
       : []),
     ...(earthquakes.length
       ? [
-          {
+          builtOnlyOn(screen, {
             type: "map",
             entities: earthquakes.map((entity) => ({
               entity,
@@ -1271,8 +1401,10 @@ export function earthquakeCards(hass, risks) {
             })),
             // The region, rather than the street of a single earthquake
             default_zoom: EARTHQUAKE_ZOOM,
+            // Across the section, in one column of the view or two
             grid_options: { columns: "full" },
-          },
+            aspect_ratio: EARTHQUAKE_MAP_ASPECT_RATIO,
+          }),
         ]
       : []),
   ];
@@ -1287,9 +1419,12 @@ export function earthquakeCards(hass, risks) {
  *
  * @param {Hass} hass
  * @param {Risks} risks
+ * @param {boolean} [wide] Whether it takes two columns of the view: each day in one,
+ *   the earthquakes with today.
+ * @param {Card[]} [screen] The conditions of the screen it is shown on.
  * @returns {Section}
  */
-export function risksSection(hass, risks) {
+export function risksSection(hass, risks, wide = false, screen = undefined) {
   /** @param {string} key */
   const sensor = (key) => risks.entity("sensor", key);
   /**
@@ -1323,23 +1458,66 @@ export function risksSection(hass, risks) {
       ...colored("highest_alert", ALERT_COLORS),
       ...colored("current_danger", ALERT_COLORS),
       ...colored("operational_phase", PHASE_COLORS),
-      ...DAYS.flatMap((day) => riskDayCards(hass, risks, day)),
-      ...earthquakeCards(hass, risks),
+      ...(wide
+        ? riskDayColumns(hass, risks, screen)
+        : [
+            ...DAYS.flatMap((day) => riskDayCards(hass, risks, day)),
+            ...earthquakeCards(hass, risks, screen),
+          ]),
     ],
   };
 }
 
 /**
- * The most columns of the view of a municipality: three, as the dashboards of
- * Home Assistant (its home, areas and energy strategies), rather than the four
- * of a sections view by default; its risks, and its only station across two.
+ * The most columns of the view of a municipality: on a 4K screen, its risks
+ * and its only station, two columns each.
  */
-const MAX_VIEW_COLUMNS = 3;
+const MAX_VIEW_COLUMNS = 4;
+
+/**
+ * The most columns of the view on a touch screen: three, as the dashboards of
+ * Home Assistant (its home, areas and energy strategies). A tablet zoomed out
+ * would have four otherwise: an iPad Air at 75 %, 1180 / 0.75 = 1573 px wide
+ * in landscape.
+ */
+const TOUCH_MAX_COLUMNS = 3;
+
+/**
+ * The media query of a screen whose main pointer is a finger, as on a tablet
+ * or a phone; a computer has a mouse or a touchpad.
+ */
+const TOUCH_SCREEN = "(pointer: coarse)";
+
+/**
+ * Return whether the dashboard is generated on a touch screen: the strategy
+ * runs in the browser of the user, each time the page loads. None in Node.
+ */
+export function onTouchScreen() {
+  return globalThis.matchMedia?.(TOUCH_SCREEN).matches ?? false;
+}
+
+/**
+ * Return the sections of the natural risks of a municipality: they take two
+ * columns on an ultra-wide screen, as Home Assistant shows the condition of
+ * each as the screen changes, and one on the others.
+ *
+ * @param {Hass} hass
+ * @param {Risks} risks
+ * @returns {Section[]}
+ */
+export function risksSections(hass, risks) {
+  const { on, off } = screenConditions(screenFor(hass, ULTRA_WIDE_COLUMNS));
+  return [
+    { ...risksSection(hass, risks, true, on), column_span: 2, visibility: on },
+    { ...risksSection(hass, risks, false, off), visibility: off },
+  ];
+}
 
 /**
  * Return the view of a municipality: the section of its risks, then a section
  * for each of its stations; its only station takes two columns on a wide
- * screen.
+ * screen, and its risks too on an ultra-wide one, but on a touch screen,
+ * which has three columns at most.
  *
  * @param {Hass} hass
  * @param {Station[]} stations
@@ -1347,11 +1525,13 @@ const MAX_VIEW_COLUMNS = 3;
  */
 export function municipalityView(hass, stations, risks) {
   const alone = stations.length === 1;
+  const touch = onTouchScreen();
   return {
     type: "sections",
-    max_columns: MAX_VIEW_COLUMNS,
+    max_columns: touch ? TOUCH_MAX_COLUMNS : MAX_VIEW_COLUMNS,
     sections: [
-      ...(risks ? [risksSection(hass, risks)] : []),
+      ...(risks && touch ? [risksSection(hass, risks)] : []),
+      ...(risks && !touch ? risksSections(hass, risks) : []),
       ...stations.flatMap((station) => stationSections(hass, station, alone)),
     ],
   };
