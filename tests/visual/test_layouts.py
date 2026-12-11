@@ -48,7 +48,7 @@ NARROW_COLUMN_GAP: Final = 8
 NARROW_SCREEN: Final = 600
 """The widest screen with the narrow gap."""
 
-MAX_COLUMNS: Final = 4
+MAX_COLUMNS: Final = 3
 """The most columns of the view of a municipality (``MAX_VIEW_COLUMNS``)."""
 
 LAYOUT_MS: Final = 300

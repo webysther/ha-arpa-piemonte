@@ -6,6 +6,12 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboard: three columns at most, as the dashboards of Home Assistant,
+  rather than four on a wide screen; the natural risks take one column, and
+  the readings of the only station are five on a row from columns of 450 px.
+
 ## [2026.12.3] - 2026-12-11
 
 ### Added

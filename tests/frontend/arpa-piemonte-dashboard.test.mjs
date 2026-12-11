@@ -22,10 +22,7 @@ import {
   municipalityEntries,
   numberOf,
   riskDayCards,
-  riskDayColumn,
-  riskDayColumns,
   risksSection,
-  risksSections,
   slugify,
   stationCode,
   stationSection,
@@ -155,10 +152,10 @@ describe("dashboard", () => {
     const view = generateView({ entry_id: "baceno_entry" }, homeAssistant());
 
     assert.equal(view.type, "sections");
-    assert.equal(view.max_columns, 4);
+    assert.equal(view.max_columns, 3);
     assert.deepEqual(
       view.sections.map((section) => section.cards[0].heading),
-      ["Natural risks", "Natural risks", "Baceno Devero", "Alpe Devero"],
+      ["Natural risks", "Baceno Devero", "Alpe Devero"],
     );
   });
 
@@ -169,7 +166,7 @@ describe("dashboard", () => {
   it("gives two columns to the only station of a municipality on a wide screen", () => {
     const pray = generateView({ entry_id: "pray_entry" }, homeAssistant());
 
-    assert.deepEqual(columnsOf(pray).slice(2), [
+    assert.deepEqual(columnsOf(pray).slice(1), [
       [2, "(min-width: 1344px)"],
       [undefined, "not all and (min-width: 1344px)"],
     ]);
@@ -186,35 +183,19 @@ describe("dashboard", () => {
     ]) {
       const pray = generateView({ entry_id: "pray_entry" }, { ...homeAssistant(), ...sidebar });
 
-      assert.deepEqual(columnsOf(pray)[2], [2, `(min-width: ${width}px)`]);
-      // Four columns for the risks
-      assert.deepEqual(columnsOf(pray)[0], [2, `(min-width: ${width + 352}px)`]);
+      assert.deepEqual(columnsOf(pray)[1], [2, `(min-width: ${width}px)`]);
     }
   });
 
-  it("gives two columns to the risks on an ultra-wide screen, with any number of stations", () => {
+  it("has at most three columns, as the dashboards of Home Assistant: the risks in one", () => {
     for (const entry of ["pray_entry", "baceno_entry"]) {
       const view = generateView({ entry_id: entry }, homeAssistant());
 
-      assert.deepEqual(columnsOf(view).slice(0, 2), [
-        [2, "(min-width: 1696px)"],
-        [undefined, "not all and (min-width: 1696px)"],
-      ]);
-      // Each day in a column, and today across without tomorrow
-      assert.deepEqual(
-        view.sections[0].cards
-          .filter((card) => card.type === "vertical-stack")
-          .map((card) => [card.cards[0].heading, card.grid_options.columns]),
-        [
-          ["Today", 12],
-          ["Tomorrow", 12],
-          ["Today", "full"],
-        ],
-      );
+      assert.deepEqual(columnsOf(view)[0], [undefined, undefined]);
     }
     // Several stations: one column each
     assert.deepEqual(
-      columnsOf(generateView({ entry_id: "baceno_entry" }, homeAssistant())).slice(2),
+      columnsOf(generateView({ entry_id: "baceno_entry" }, homeAssistant())).slice(1),
       Array(2).fill([undefined, undefined]),
     );
   });
@@ -233,7 +214,7 @@ describe("dashboard", () => {
     assert.deepEqual(titles, ["Baceno", "Pray", "Vinadio"]);
     assert.deepEqual(
       view.sections.map((section) => section.cards[0].heading),
-      ["Natural risks", "Natural risks"],
+      ["Natural risks"],
     );
   });
 
@@ -498,118 +479,6 @@ describe("risks", () => {
     );
   });
 
-  it("show each day in a column of the view, in the section across two", () => {
-    const [today] = riskDayColumn(homeAssistant(), risksIn(homeAssistant(), "pray_risks"), "today");
-    const [heading, ...levels] = riskDayCards(
-      homeAssistant(),
-      risksIn(homeAssistant(), "pray_risks"),
-      "today",
-    );
-    const { visibility, ...shown } = heading;
-
-    assert.deepEqual(today, {
-      type: "vertical-stack",
-      cards: [shown, { type: "grid", columns: 2, square: false, cards: levels }],
-      visibility,
-      grid_options: { columns: 12 },
-    });
-  });
-
-  it("show the earthquakes in the column of today, the tile among its risks", () => {
-    const hass = homeAssistant();
-    const vinadio = risksIn(hass, "vinadio_risks");
-    const [today, tomorrow] = riskDayColumns(hass, vinadio);
-    const [count, , map] = earthquakeCards(hass, vinadio);
-    const [heading, grid, ...after] = today.cards;
-
-    assert.equal(heading.heading, "Today");
-    // Only the name and the risks of the day are hidden while it is not covered,
-    // the column while tomorrow is not
-    assert.ok(heading.visibility);
-    assert.deepEqual(today.visibility, tomorrow.visibility);
-    assert.deepEqual(
-      grid.cards.slice(-2).map((card) => card.entity),
-      Array(2).fill(count.entity),
-    );
-    // The map is built only beside tomorrow
-    const { grid_options, ...inner } = map;
-    assert.deepEqual(after, [
-      { type: "conditional", conditions: tomorrow.visibility, card: inner, grid_options },
-    ]);
-    // Tomorrow has only its own risks, and hides as a whole
-    assert.ok(tomorrow.visibility);
-    assert.ok(!tomorrow.cards[1].cards.some((card) => card.entity === count.entity));
-  });
-
-  it("show today across the section while tomorrow is not covered", () => {
-    const hass = homeAssistant();
-    const vinadio = risksIn(hass, "vinadio_risks");
-    const [beside, tomorrow, across, ...rest] = riskDayColumns(hass, vinadio);
-    const notTomorrow = [{ condition: "not", conditions: tomorrow.visibility }];
-
-    assert.deepEqual(across.visibility, notTomorrow);
-    assert.deepEqual(across.grid_options, { columns: "full" });
-    // Its risks four by four, as the tiles across the section
-    assert.deepEqual(
-      [beside, across].map((column) => column.cards[1].columns),
-      [2, 4],
-    );
-    assert.deepEqual(across.cards[1].cards, beside.cards[1].cards);
-    assert.deepEqual(across.cards.at(-1).conditions, notTomorrow);
-    assert.deepEqual(rest, []);
-  });
-
-  it("show today across the section without tomorrow, as the options choose", () => {
-    const hass = homeAssistant();
-    hass.entities = Object.fromEntries(
-      Object.entries(hass.entities).filter(([id]) => !id.endsWith("_tomorrow")),
-    );
-    const vinadio = risksIn(hass, "vinadio_risks");
-    const screen = [{ condition: "screen", media_query: "(min-width: 1696px)" }];
-
-    const [today, ...rest] = riskDayColumns(hass, vinadio, screen);
-
-    assert.equal(today.cards[0].heading, "Today");
-    assert.equal(today.visibility, undefined);
-    assert.deepEqual(today.grid_options, { columns: "full" });
-    assert.equal(today.cards[1].columns, 4);
-    // The map, only on the screen of the section
-    assert.deepEqual(today.cards.at(-1).conditions, screen);
-    assert.deepEqual(rest, []);
-  });
-
-  it("show the earthquakes across the section without any day", () => {
-    const hass = homeAssistant();
-    hass.entities = Object.fromEntries(
-      Object.entries(hass.entities).filter(([id]) => !/_(today|tomorrow)$/.test(id)),
-    );
-    const vinadio = risksIn(hass, "vinadio_risks");
-
-    assert.deepEqual(riskDayColumns(hass, vinadio), earthquakeCards(hass, vinadio));
-  });
-
-  it("show the earthquakes across the section without the risks of today", () => {
-    const hass = homeAssistant();
-    hass.entities = Object.fromEntries(
-      Object.entries(hass.entities).filter(([id]) => !id.endsWith("_today")),
-    );
-    const vinadio = risksIn(hass, "vinadio_risks");
-
-    const cards = riskDayColumns(hass, vinadio);
-
-    assert.deepEqual(cards.slice(1), earthquakeCards(hass, vinadio));
-    assert.equal(cards[0].cards[0].heading, "Tomorrow");
-  });
-
-  it("have no column for a day without risks", () => {
-    const hass = homeAssistant();
-    hass.entities = Object.fromEntries(
-      Object.entries(hass.entities).filter(([id]) => !id.endsWith("_today")),
-    );
-
-    assert.deepEqual(riskDayColumn(hass, risksIn(hass, "pray_risks"), "today"), []);
-  });
-
   it("speak the language of the user", () => {
     const hass = homeAssistant({ language: "it" });
     const section = risksOfPray(hass);
@@ -696,28 +565,8 @@ describe("other risks", () => {
       })),
       default_zoom: 8,
       grid_options: { columns: "full" },
-      aspect_ratio: "2:1",
     });
     assert.equal(risksOfVinadio().cards.at(-1).type, "map");
-  });
-
-  it("build their map only on the screen of its section, as hidden cards are built", () => {
-    const hass = homeAssistant();
-    const [wide, narrow] = risksSections(hass, risksIn(hass, "vinadio_risks"));
-    const [today, tomorrow] = wide.cards.filter((card) => card.type === "vertical-stack");
-    const maps = [today.cards.at(-1), narrow.cards.at(-1)];
-
-    assert.deepEqual(
-      maps.map((card) => [card.type, card.conditions, card.card.type]),
-      [
-        ["conditional", [...wide.visibility, ...tomorrow.visibility], "map"],
-        ["conditional", narrow.visibility, "map"],
-      ],
-    );
-    // Across the section; the map keeps its shape
-    assert.deepEqual(narrow.cards.at(-1).grid_options, { columns: "full" });
-    assert.equal(narrow.cards.at(-1).card.grid_options, undefined);
-    assert.equal(narrow.cards.at(-1).card.aspect_ratio, "2:1");
   });
 
   it("have no map without earthquakes nearby", () => {
@@ -955,8 +804,8 @@ describe("section of the only station of a municipality, on a wide screen", () =
 
     assert.equal(heading.heading, "Pray Sessera");
     for (const [grid, columns, mediaQuery] of [
-      [five, 5, "(min-width: 2216px)"],
-      [four, 4, "not all and (min-width: 2216px)"],
+      [five, 5, "(min-width: 1734px)"],
+      [four, 4, "not all and (min-width: 1734px)"],
     ]) {
       assert.deepEqual(
         { ...grid, cards: undefined },
@@ -986,11 +835,11 @@ describe("section of the only station of a municipality, on a wide screen", () =
     );
   });
 
-  it("has five tiles on a row from four columns of 450 px, beside the sidebar of the user", () => {
+  it("has five tiles on a row from three columns of 450 px, beside the sidebar of the user", () => {
     const hass = { ...homeAssistant(), dockedSidebar: "auto" };
     const [, five] = wide("pray", hass).cards;
 
-    assert.equal(five.visibility[0].media_query, "(min-width: 2016px)");
+    assert.equal(five.visibility[0].media_query, "(min-width: 1534px)");
   });
 
   it("has no grid without tiles", () => {
