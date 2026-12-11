@@ -6,6 +6,8 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 
 ## [Unreleased]
 
+## [2026.12.5] - 2026-12-12
+
 ### Fixed
 
 - Dashboard: four columns again on a computer, as before 2026.12.4, the
@@ -179,7 +181,8 @@ First release.
 - The icon of Arpa Piemonte, shown from Home Assistant 2026.3.
 - Texts in English, Italian and Brazilian Portuguese.
 
-[Unreleased]: https://github.com/webysther/ha-arpa-piemonte/compare/v2026.12.4...HEAD
+[Unreleased]: https://github.com/webysther/ha-arpa-piemonte/compare/v2026.12.5...HEAD
+[2026.12.5]: https://github.com/webysther/ha-arpa-piemonte/compare/v2026.12.4...v2026.12.5
 [2026.12.4]: https://github.com/webysther/ha-arpa-piemonte/compare/v2026.12.3...v2026.12.4
 [2026.12.3]: https://github.com/webysther/ha-arpa-piemonte/compare/v2026.12.2...v2026.12.3
 [2026.12.2]: https://github.com/webysther/ha-arpa-piemonte/compare/v2026.12.1...v2026.12.2
