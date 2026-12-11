@@ -27,7 +27,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
-from custom_components.arpa_piemonte.const import CONF_WARNING_LEVEL
+from custom_components.arpa_piemonte.const import CONF_DAYS, CONF_WARNING_LEVEL
 from custom_components.arpa_piemonte.risks import (
     RiskDay,
     highest_alert,
@@ -147,6 +147,84 @@ async def test_risks_of_today_and_tomorrow(
     assert state(hass, "alert_zone") == "Piem-B"
     assert state(hass, "alert_bulletin") == "2026-11-17T10:57:30+00:00"
     assert state(hass, "next_alert_bulletin") == "2026-11-18T12:00:00+00:00"
+
+
+def risk_keys(hass: HomeAssistant, entry: MockConfigEntry) -> set[str]:
+    """Return the keys of the entities of the risks of Pray in the registry."""
+    prefix = f"{PRAY_ENTRY_ID}-"
+    return {
+        registry_entry.unique_id.removeprefix(prefix)
+        for registry_entry in er.async_entries_for_config_entry(
+            er.async_get(hass), entry.entry_id
+        )
+        if registry_entry.unique_id.startswith(prefix)
+    }
+
+
+@pytest.mark.parametrize(
+    ("days", "shown"),
+    [
+        # 19: without the 5 levels, the 5 binary sensors and the heat of tomorrow
+        (["today"], {RiskDay.TODAY}),
+        # 8: the highest alert, the danger now, the operational phase, the zone,
+        # the bulletins, the earthquakes and the heat-wave city
+        ([], set()),
+    ],
+)
+async def test_days_shown(
+    hass: HomeAssistant,
+    mock_sources: AiohttpClientMocker,
+    days: list[str],
+    shown: set[RiskDay],
+) -> None:
+    """Test that the risks of a day have entities only when the options show it."""
+    del mock_sources
+    entry = municipality_entry(
+        PRAY_MUNICIPALITY,
+        "Pray",
+        station_subentry(PRAY_DATA),
+        options={CONF_DAYS: days},
+    )
+
+    await setup_integration(hass, entry)
+
+    keys = risk_keys(hass, entry)
+    assert len(keys) == 8 + 11 * len(shown)
+    assert {RiskDay.of_key(key) for key in keys} == {None, *shown}
+    assert state(hass, "highest_alert") == "green"
+
+
+async def test_days_no_longer_shown_are_removed(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test that a day the options stop showing leaves the registry, and comes back."""
+    registry = er.async_get(hass)
+    stations = len(
+        er.async_entries_for_config_entry(registry, init_integration.entry_id)
+    )
+    stations -= len(risk_keys(hass, init_integration))
+
+    hass.config_entries.async_update_entry(
+        init_integration, options={CONF_DAYS: ["today"]}
+    )
+    await hass.async_block_till_done()
+
+    keys = risk_keys(hass, init_integration)
+    assert not any(key.endswith("_tomorrow") for key in keys)
+    assert len(keys) == 19
+    # The stations keep theirs
+    assert (
+        len(er.async_entries_for_config_entry(registry, init_integration.entry_id))
+        == stations + 19
+    )
+
+    hass.config_entries.async_update_entry(
+        init_integration, options={CONF_DAYS: ["today", "tomorrow"]}
+    )
+    await hass.async_block_till_done()
+
+    assert len(risk_keys(hass, init_integration)) == 30
+    assert state(hass, "hydraulic_risk_tomorrow", "binary_sensor") == "off"
 
 
 @pytest.mark.parametrize("widget", [ALERTS])

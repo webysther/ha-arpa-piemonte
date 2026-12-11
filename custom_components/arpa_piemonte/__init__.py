@@ -12,10 +12,16 @@ from collections.abc import Iterable
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN, LOGGER, PLATFORMS, SUBENTRY_STATION
+from .const import (
+    CONF_MUNICIPALITY_CODE,
+    DOMAIN,
+    LOGGER,
+    PLATFORMS,
+    SUBENTRY_STATION,
+)
 from .coordinator import (
     ArpaPiemonteConfigEntry,
     ArpaPiemonteCoordinator,
@@ -26,7 +32,8 @@ from .coordinator import (
 )
 from .dashboard import async_offer_the_frontend
 from .migration import async_migrate_integration
-from .models import StationConfig
+from .models import StationConfig, municipality_unique_id
+from .risks import RiskDay, risk_days
 from .sources import async_get_sources
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -74,8 +81,29 @@ async def async_setup_entry(
     for coordinator in risks.daily:
         coordinator.async_follow_the_days()
     entry.async_on_unload(entry.add_update_listener(_async_reload))
+    _remove_the_days_not_shown(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _remove_the_days_not_shown(
+    hass: HomeAssistant, entry: ArpaPiemonteConfigEntry
+) -> None:
+    """Remove the entities of the days of the risks the options no longer show.
+
+    The platforms do not create them, and the registry would keep them as
+    entities no longer provided.
+    """
+    prefix = f"{municipality_unique_id(entry.data[CONF_MUNICIPALITY_CODE])}-"
+    shown = risk_days(entry.options)
+    registry = er.async_get(hass)
+    for registry_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
+        unique_id = registry_entry.unique_id
+        if not unique_id.startswith(prefix):
+            continue
+        day = RiskDay.of_key(unique_id.removeprefix(prefix))
+        if day is not None and day not in shown:
+            registry.async_remove(registry_entry.entity_id)
 
 
 async def _async_first_refresh(

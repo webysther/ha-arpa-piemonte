@@ -3,7 +3,7 @@
 The flood risk of a hydrometer is its level status as on or off, for
 automations and dashboards that want a safety sensor, as the risks of the
 civil protection. The risks of the municipality are on, today or tomorrow,
-from the warning level of its options.
+from the warning level of its options, on the days its options show.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from .coordinator import (
 )
 from .entity import ArpaPiemonteEntity, MunicipalityRisksEntity
 from .models import FLOOD_RISK_STATUSES
-from .risks import RISK_KEYS, RiskDay, warning_level
+from .risks import RISK_KEYS, RiskDay, risk_days, warning_level
 
 # The coordinator updates the entities
 PARALLEL_UPDATES = 0
@@ -70,7 +70,7 @@ async def async_setup_entry(
 
     The flood risk of a hydrometer with a threshold is in its subentry; the
     risks of the municipality, in its entry, when the alert bulletin covers
-    it.
+    it, on the days of its options.
     """
     del hass
     for subentry_id, coordinator in entry.runtime_data.stations.items():
@@ -80,8 +80,11 @@ async def async_setup_entry(
                 [FloodRiskSensor(coordinator)], config_subentry_id=subentry_id
             )
     if (alerts := entry.runtime_data.risks.alerts) is not None:
+        days = risk_days(entry.options)
         async_add_entities(
-            RiskBinarySensor(alerts, description) for description in RISKS
+            RiskBinarySensor(alerts, description)
+            for description in RISKS
+            if description.day in days
         )
 
 

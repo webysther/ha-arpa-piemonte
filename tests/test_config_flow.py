@@ -25,6 +25,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.arpa_piemonte.const import (
+    CONF_DAYS,
     CONF_HEAT_CITY,
     CONF_MUNICIPALITY,
     CONF_MUNICIPALITY_CODE,
@@ -541,6 +542,7 @@ async def test_read_a_station_again_without_answer(
 
 
 OPTIONS: dict[str, Any] = {
+    CONF_DAYS: ["today"],
     CONF_WARNING_LEVEL: "orange",
     CONF_POSITION: "home",
     CONF_RADIUS: 120.0,
@@ -555,6 +557,7 @@ OPTIONS: dict[str, Any] = {
         (
             {},
             {
+                CONF_DAYS: ["today", "tomorrow"],
                 CONF_WARNING_LEVEL: "yellow",
                 CONF_POSITION: "stations",
                 CONF_RADIUS: 50.0,
@@ -562,10 +565,16 @@ OPTIONS: dict[str, Any] = {
             },
         ),
         (OPTIONS, OPTIONS),
-        # Values no longer offered start from the defaults
+        # Values no longer offered start from the defaults; the days, in order
         (
-            {CONF_WARNING_LEVEL: "green", CONF_POSITION: "moon", CONF_HEAT_CITY: "x"},
             {
+                CONF_DAYS: ["yesterday", "tomorrow", "today"],
+                CONF_WARNING_LEVEL: "green",
+                CONF_POSITION: "moon",
+                CONF_HEAT_CITY: "x",
+            },
+            {
+                CONF_DAYS: ["today", "tomorrow"],
                 CONF_WARNING_LEVEL: "yellow",
                 CONF_POSITION: "stations",
                 CONF_RADIUS: 50.0,
@@ -588,6 +597,7 @@ async def test_options(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
     assert result["description_placeholders"] == {"municipality": "Pray"}
+    assert options_of(result, CONF_DAYS) == ["today", "tomorrow"]
     assert options_of(result, CONF_WARNING_LEVEL) == ["yellow", "orange", "red"]
     assert options_of(result, CONF_POSITION) == ["stations", "home"]
     assert options_of(result, CONF_HEAT_CITY) == ["province", "nearest"]

@@ -79,12 +79,14 @@
                 "title": "Naturgefahren von {municipality}",
                 "description": "Die Optionen der Naturgefahren von {municipality}.",
                 "data": {
+                    "days": "Tage",
                     "warning_level": "Mindestwarnstufe",
                     "position": "Position der Naturgefahren",
                     "radius": "Radius der Erdbeben",
                     "heat_city": "Hitzewellen-Stadt"
                 },
                 "data_description": {
+                    "days": "Die Risiken jedes gewählten Tages, als Entitäten und im Dashboard: standardmäßig heute und morgen. Wird ein Tag abgewählt, werden seine Entitäten entfernt.",
                     "warning_level": "Der Binärsensor jedes Risikos, heute und morgen, schaltet ab dieser Stufe ein: standardmäßig Gelb, die erste Warnstufe.",
                     "position": "Die Erdbeben, die Lawinengefahr und die nächstgelegene Hitzewellen-Stadt dieser Position: die Stationen der Gemeinde oder das Zuhause von Home Assistant.",
                     "radius": "Die Erdbeben der letzten 30 Tage innerhalb dieser Entfernung von der Position, in km (Standard 50).",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "Heute",
+                "tomorrow": "Morgen"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "Gelbe Warnung",

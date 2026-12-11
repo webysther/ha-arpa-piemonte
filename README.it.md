@@ -133,6 +133,7 @@ comune rilegge tutte le sue stazioni.
 
 | Opzione | Cosa fa |
 | --- | --- |
+| Giorni | I giorni di cui il comune mostra i rischi, come entità e nella plancia: oggi e domani (predefinito), o uno dei due. Togliere un giorno ne rimuove le entità; senza domani, oggi occupa tutta la larghezza dei rischi nella plancia. |
 | Livello minimo di allerta | Il sensore binario di ogni rischio, oggi e domani, si accende da questo livello del bollettino: allerta gialla (predefinito), arancione o rossa. |
 | Posizione dei rischi | Da dove vengono presi i terremoti, il pericolo valanghe e la città delle ondate di calore più vicina: le stazioni del comune (predefinito; la loro posizione media), o la casa di Home Assistant. |
 | Raggio dei terremoti | I terremoti entro questa distanza dalla posizione, in km: 50 per impostazione predefinita, come il DPC. |

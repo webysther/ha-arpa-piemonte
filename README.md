@@ -132,6 +132,7 @@ entry of a municipality reads all its stations again.
 
 | Option | What it does |
 | --- | --- |
+| Days | The days whose risks the municipality shows, as entities and on the dashboard: today and tomorrow (the default), or one of them. Unchecking a day removes its entities; without tomorrow, today takes the whole width of the risks on the dashboard. |
 | Minimum level of warning | The binary sensor of each risk, today and tomorrow, turns on from this level of the bulletin: yellow (the default), orange or red. |
 | Position of the risks | Where the earthquakes, the avalanche danger and the nearest heat-wave city are taken from: the stations of the municipality (the default; their mean position), or the home of Home Assistant. |
 | Radius of the earthquakes | The earthquakes within this distance of the position, in km: 50 by default, as DPC. |

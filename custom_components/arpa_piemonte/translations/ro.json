@@ -79,12 +79,14 @@
                 "title": "Riscurile naturale din {municipality}",
                 "description": "Opțiunile riscurilor naturale din {municipality}.",
                 "data": {
+                    "days": "Zile",
                     "warning_level": "Nivel minim de alertă",
                     "position": "Poziția riscurilor",
                     "radius": "Raza cutremurelor",
                     "heat_city": "Oraș pentru valul de căldură"
                 },
                 "data_description": {
+                    "days": "Riscurile fiecărei zile alese, ca entități și în tabloul de bord: implicit astăzi și mâine. Debifarea unei zile îi elimină entitățile.",
                     "warning_level": "Senzorul binar al fiecărui risc, astăzi și mâine, se activează de la acest nivel în sus: implicit alerta galbenă, primul nivel de alertă.",
                     "position": "Cutremurele, pericolul de avalanșă și cel mai apropiat oraș pentru valul de căldură se raportează la această poziție: stațiile comunei sau zona Acasă din Home Assistant.",
                     "radius": "Cutremurele din ultimele 30 de zile aflate la cel mult această distanță de poziție, în km (implicit 50).",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "Astăzi",
+                "tomorrow": "Mâine"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "Alertă galbenă",

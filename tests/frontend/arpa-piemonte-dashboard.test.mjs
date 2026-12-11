@@ -200,12 +200,16 @@ describe("dashboard", () => {
         [2, "(min-width: 1696px)"],
         [undefined, "not all and (min-width: 1696px)"],
       ]);
-      // Each day in a column
+      // Each day in a column, and today across without tomorrow
       assert.deepEqual(
         view.sections[0].cards
           .filter((card) => card.type === "vertical-stack")
-          .map((card) => card.cards[0].heading),
-        ["Today", "Tomorrow"],
+          .map((card) => [card.cards[0].heading, card.grid_options.columns]),
+        [
+          ["Today", 12],
+          ["Tomorrow", 12],
+          ["Today", "full"],
+        ],
       );
     }
     // Several stations: one column each
@@ -514,23 +518,74 @@ describe("risks", () => {
   it("show the earthquakes in the column of today, the tile among its risks", () => {
     const hass = homeAssistant();
     const vinadio = risksIn(hass, "vinadio_risks");
-    const [today, tomorrow, ...rest] = riskDayColumns(hass, vinadio);
+    const [today, tomorrow] = riskDayColumns(hass, vinadio);
     const [count, , map] = earthquakeCards(hass, vinadio);
     const [heading, grid, ...after] = today.cards;
 
     assert.equal(heading.heading, "Today");
-    // Only the name and the risks of the day are hidden while it is not covered
+    // Only the name and the risks of the day are hidden while it is not covered,
+    // the column while tomorrow is not
     assert.ok(heading.visibility);
-    assert.equal(today.visibility, undefined);
+    assert.deepEqual(today.visibility, tomorrow.visibility);
     assert.deepEqual(
       grid.cards.slice(-2).map((card) => card.entity),
       Array(2).fill(count.entity),
     );
-    assert.deepEqual(after, [map]);
+    // The map is built only beside tomorrow
+    const { grid_options, ...inner } = map;
+    assert.deepEqual(after, [
+      { type: "conditional", conditions: tomorrow.visibility, card: inner, grid_options },
+    ]);
     // Tomorrow has only its own risks, and hides as a whole
     assert.ok(tomorrow.visibility);
     assert.ok(!tomorrow.cards[1].cards.some((card) => card.entity === count.entity));
+  });
+
+  it("show today across the section while tomorrow is not covered", () => {
+    const hass = homeAssistant();
+    const vinadio = risksIn(hass, "vinadio_risks");
+    const [beside, tomorrow, across, ...rest] = riskDayColumns(hass, vinadio);
+    const notTomorrow = [{ condition: "not", conditions: tomorrow.visibility }];
+
+    assert.deepEqual(across.visibility, notTomorrow);
+    assert.deepEqual(across.grid_options, { columns: "full" });
+    // Its risks four by four, as the tiles across the section
+    assert.deepEqual(
+      [beside, across].map((column) => column.cards[1].columns),
+      [2, 4],
+    );
+    assert.deepEqual(across.cards[1].cards, beside.cards[1].cards);
+    assert.deepEqual(across.cards.at(-1).conditions, notTomorrow);
     assert.deepEqual(rest, []);
+  });
+
+  it("show today across the section without tomorrow, as the options choose", () => {
+    const hass = homeAssistant();
+    hass.entities = Object.fromEntries(
+      Object.entries(hass.entities).filter(([id]) => !id.endsWith("_tomorrow")),
+    );
+    const vinadio = risksIn(hass, "vinadio_risks");
+    const screen = [{ condition: "screen", media_query: "(min-width: 1696px)" }];
+
+    const [today, ...rest] = riskDayColumns(hass, vinadio, screen);
+
+    assert.equal(today.cards[0].heading, "Today");
+    assert.equal(today.visibility, undefined);
+    assert.deepEqual(today.grid_options, { columns: "full" });
+    assert.equal(today.cards[1].columns, 4);
+    // The map, only on the screen of the section
+    assert.deepEqual(today.cards.at(-1).conditions, screen);
+    assert.deepEqual(rest, []);
+  });
+
+  it("show the earthquakes across the section without any day", () => {
+    const hass = homeAssistant();
+    hass.entities = Object.fromEntries(
+      Object.entries(hass.entities).filter(([id]) => !/_(today|tomorrow)$/.test(id)),
+    );
+    const vinadio = risksIn(hass, "vinadio_risks");
+
+    assert.deepEqual(riskDayColumns(hass, vinadio), earthquakeCards(hass, vinadio));
   });
 
   it("show the earthquakes across the section without the risks of today", () => {
@@ -649,13 +704,13 @@ describe("other risks", () => {
   it("build their map only on the screen of its section, as hidden cards are built", () => {
     const hass = homeAssistant();
     const [wide, narrow] = risksSections(hass, risksIn(hass, "vinadio_risks"));
-    const [today] = wide.cards.filter((card) => card.type === "vertical-stack");
+    const [today, tomorrow] = wide.cards.filter((card) => card.type === "vertical-stack");
     const maps = [today.cards.at(-1), narrow.cards.at(-1)];
 
     assert.deepEqual(
       maps.map((card) => [card.type, card.conditions, card.card.type]),
       [
-        ["conditional", wide.visibility, "map"],
+        ["conditional", [...wide.visibility, ...tomorrow.visibility], "map"],
         ["conditional", narrow.visibility, "map"],
       ],
     );

@@ -8,8 +8,17 @@ All notable changes to Arpa Piemonte are documented here. The format follows
 
 ### Added
 
+- The options of a municipality choose the days whose risks it shows, today,
+  tomorrow or both (the default), as DPC Alert does. Unchecking a day removes
+  its entities.
 - The README's Troubleshooting tells why a card can show a configuration error
   after an update or a restart, and that reloading the page brings it back.
+
+### Changed
+
+- Dashboard: without tomorrow, in the options or in the morning before the
+  bulletin covers it, today takes the whole width of the natural risks, its
+  risks four on a row.
 
 ## [2026.12.2] - 2026-12-10
 

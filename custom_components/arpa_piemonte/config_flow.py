@@ -4,8 +4,8 @@ An entry is a municipality, and each of its stations is a subentry: the
 integration page groups the stations by municipality. A station is added by
 choosing its municipality, then the station when the municipality has
 several, or from the entry of its municipality. The options of the entry
-choose those of the risks of the municipality: the warning level, the
-position, the radius of the earthquakes and the heat-wave city.
+choose those of the risks of the municipality: the days shown, the warning
+level, the position, the radius of the earthquakes and the heat-wave city.
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ from homeassistant.helpers.selector import (
 
 from .catalog import Municipality, StationCatalog, StationChoice
 from .const import (
+    CONF_DAYS,
     CONF_HEAT_CITY,
     CONF_MUNICIPALITY,
     CONF_MUNICIPALITY_CODE,
@@ -63,9 +64,11 @@ from .risks import (
     WARNING_LEVELS,
     HeatCityChoice,
     PositionChoice,
+    RiskDay,
     heat_city_choice,
     position_choice,
     radius_km,
+    risk_days,
     warning_level,
 )
 from .sources import ArpaSources, async_get_sources
@@ -259,12 +262,24 @@ def station_schema(stations: Iterable[StationChoice]) -> vol.Schema:
 def options_schema(options: Mapping[str, Any]) -> vol.Schema:
     """Return the form of the options of a municipality: those of its risks.
 
-    The warning level of the alerts; where the earthquakes, the avalanches
-    and the nearest heat-wave city are taken from; the radius of the
-    earthquakes; and which capital gives the heat waves.
+    The days whose risks it shows; the warning level of the alerts; where
+    the earthquakes, the avalanches and the nearest heat-wave city are taken
+    from; the radius of the earthquakes; and which capital gives the heat
+    waves.
     """
     return vol.Schema(
         {
+            # No day is a choice too: the risks without a day stay
+            vol.Required(
+                CONF_DAYS, default=[str(day) for day in risk_days(options)]
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[str(day) for day in RiskDay],
+                    multiple=True,
+                    translation_key=CONF_DAYS,
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
             vol.Required(
                 CONF_WARNING_LEVEL, default=str(warning_level(options))
             ): SelectSelector(
@@ -491,7 +506,7 @@ class ArpaPiemonteOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose the warning level, the position, the radius and the heat city."""
+        """Choose the days shown, and the other options of the risks."""
         if user_input is not None:
             return self.async_create_entry(
                 data={**self.config_entry.options, **user_input}

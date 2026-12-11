@@ -8,7 +8,7 @@ bulletin; the earthquakes nearby; the heat waves; the avalanche danger.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
@@ -61,6 +61,7 @@ from .risks import (
     highest_alert,
     level_state,
     phase_state,
+    risk_days,
 )
 
 # The coordinator updates the entities
@@ -219,6 +220,9 @@ class RiskSensorDescription[DataT](SensorEntityDescription):
 
     value_fn: Callable[[DataT, date], str | int | datetime | None]
     """Return the value, from the data and the date of today in Italy."""
+    day: RiskDay | None = None
+    """The day of the risk, created only when the options show it; none for
+    a sensor of every day."""
 
 
 def _risk_level(
@@ -229,6 +233,7 @@ def _risk_level(
         key=f"{RISK_KEYS[risk]}_risk_level_{day}",
         device_class=SensorDeviceClass.ENUM,
         options=ALERT_LEVELS,
+        day=day,
         value_fn=lambda alerts, today: level_state(
             alerts.level_on(risk, day.date(today))
         ),
@@ -294,6 +299,7 @@ def _heat_wave(day: RiskDay) -> RiskSensorDescription[HeatForecast]:
         key=f"heat_wave_{day}",
         device_class=SensorDeviceClass.ENUM,
         options=HEAT_LEVELS,
+        day=day,
         value_fn=lambda forecast, today: heat_state(
             None if (heat := forecast.on(day.date(today))) is None else heat.level
         ),
@@ -318,6 +324,7 @@ def _avalanche_danger(day: RiskDay) -> RiskSensorDescription[AvalancheDays]:
         key=f"avalanche_danger_{day}",
         device_class=SensorDeviceClass.ENUM,
         options=AVALANCHE_DANGERS,
+        day=day,
         value_fn=lambda days, today: danger_state(days.danger_on(day.date(today))),
     )
 
@@ -347,19 +354,23 @@ async def async_setup_entry(
     entry: ArpaPiemonteConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the sensors of each station, in its subentry, and of the risks."""
+    """Set up the sensors of each station, in its subentry, and of the risks.
+
+    The sensors of a day of the risks, only for the days of the options.
+    """
     del hass
     for subentry_id, coordinator in entry.runtime_data.stations.items():
         async_add_entities(
             _station_sensors(coordinator), config_subentry_id=subentry_id
         )
     risks = entry.runtime_data.risks
+    days = risk_days(entry.options)
     async_add_entities(
         [
-            *_risk_sensors(risks.alerts, ALERT_SENSORS),
-            *_risk_sensors(risks.earthquakes, EARTHQUAKE_SENSORS),
-            *_risk_sensors(risks.heat, HEAT_SENSORS),
-            *_risk_sensors(risks.avalanches, AVALANCHE_SENSORS),
+            *_risk_sensors(risks.alerts, ALERT_SENSORS, days),
+            *_risk_sensors(risks.earthquakes, EARTHQUAKE_SENSORS, days),
+            *_risk_sensors(risks.heat, HEAT_SENSORS, days),
+            *_risk_sensors(risks.avalanches, AVALANCHE_SENSORS, days),
         ]
     )
 
@@ -367,11 +378,19 @@ async def async_setup_entry(
 def _risk_sensors[DataT](
     coordinator: RisksCoordinator[DataT] | None,
     descriptions: Iterable[RiskSensorDescription[DataT]],
+    days: Collection[RiskDay],
 ) -> list[SensorEntity]:
-    """Return the sensors of a risk; none when the municipality does not have it."""
+    """Return the sensors of a risk on the days shown.
+
+    None when the municipality does not have the risk.
+    """
     if coordinator is None:
         return []
-    return [RisksSensor(coordinator, description) for description in descriptions]
+    return [
+        RisksSensor(coordinator, description)
+        for description in descriptions
+        if description.day is None or description.day in days
+    ]
 
 
 def _station_sensors(coordinator: ArpaPiemonteCoordinator) -> list[SensorEntity]:

@@ -136,6 +136,7 @@ l'entrée d'une commune relit toutes ses stations.
 
 | Option | Ce qu'elle fait |
 | --- | --- |
+| Jours | Les jours dont la commune montre les risques, en entités et dans le tableau de bord : aujourd'hui et demain (par défaut), ou l'un des deux. Décocher un jour supprime ses entités ; sans demain, aujourd'hui prend toute la largeur des risques dans le tableau de bord. |
 | Niveau d'alerte minimal | Le capteur binaire de chaque risque, aujourd'hui et demain, s'active à partir de ce niveau du bulletin : jaune (par défaut), orange ou rouge. |
 | Position des risques | D'où sont pris les séismes, le danger d'avalanche et la ville de la canicule la plus proche : les stations de la commune (par défaut ; leur position moyenne), ou le domicile de Home Assistant. |
 | Rayon des séismes | Les séismes à moins de cette distance de la position, en km : 50 par défaut, comme le DPC. |

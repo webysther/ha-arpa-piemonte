@@ -1260,34 +1260,49 @@ export function riskDayCards(hass, risks, day) {
 }
 
 /**
+ * @typedef {object} DayColumnOptions How the column of a day is shown.
+ * @property {Card[]} [others] Cards of the day too, as the earthquakes of today.
+ * @property {boolean} [across] Across the section, its risks four by four,
+ *   rather than in one of its two columns.
+ * @property {Card[]} [conditions] Conditions it is shown on too.
+ */
+
+/**
  * Return the risks of a day as one column of the view, in the section of the
  * risks across two: its name and its risks two by two, then other cards of the
- * day, their tiles among its risks. Shown while its bulletin covers the day,
- * as its name; with other cards, only its name and its risks are hidden.
+ * day, their tiles among its risks; or across the section, four by four. Shown
+ * while its bulletin covers the day, as its name; with other cards, only its
+ * name and its risks are hidden.
  *
  * @param {Hass} hass
  * @param {Risks} risks
  * @param {string} day e.g. "tomorrow"
- * @param {Card[]} [others] Cards of the day too, as the earthquakes of today.
+ * @param {DayColumnOptions} [options]
  * @returns {Card[]}
  */
-export function riskDayColumn(hass, risks, day, others = []) {
+export function riskDayColumn(
+  hass,
+  risks,
+  day,
+  { others = [], across = false, conditions = [] } = {},
+) {
   const cards = riskDayCards(hass, risks, day);
   if (!cards.length) {
     return [];
   }
   const [{ visibility, ...heading }, ...levels] = cards;
   const tiles = others.filter((card) => card.type === "tile");
+  const shownOn = [...(others.length ? [] : visibility), ...conditions];
   return [
     {
       type: "vertical-stack",
       cards: [
         others.length ? { ...heading, visibility } : heading,
-        { type: "grid", columns: 2, square: false, cards: [...levels, ...tiles] },
+        { type: "grid", columns: across ? 4 : 2, square: false, cards: [...levels, ...tiles] },
         ...others.filter((card) => card.type !== "tile"),
       ],
-      ...(others.length ? {} : { visibility }),
-      grid_options: { columns: 12 },
+      ...(shownOn.length ? { visibility: shownOn } : {}),
+      grid_options: { columns: across ? "full" : 12 },
     },
   ];
 }
@@ -1297,6 +1312,11 @@ export function riskDayColumn(hass, risks, day, others = []) {
  * risks across two columns: the earthquakes nearby in the column of today,
  * those of the last 30 days; across the section without the risks of today.
  *
+ * Today takes the whole section without tomorrow: when the options do not
+ * show it, and while the bulletin does not cover it, in the morning. Hidden
+ * cards are built all the same, so the two columns of today build their map
+ * only while they are shown.
+ *
  * @param {Hass} hass
  * @param {Risks} risks
  * @param {Card[]} [screen] The conditions of the screen of the section.
@@ -1304,12 +1324,29 @@ export function riskDayColumn(hass, risks, day, others = []) {
  */
 export function riskDayColumns(hass, risks, screen) {
   const [today, tomorrow] = DAYS;
-  const earthquakes = earthquakeCards(hass, risks, screen);
-  const todayColumn = riskDayColumn(hass, risks, today, earthquakes);
+  const tomorrowColumn = riskDayColumn(hass, risks, tomorrow);
+  const tomorrowShown = tomorrowColumn[0]?.visibility;
+  /** @param {Card[]} conditions @param {boolean} across */
+  const todayColumn = (conditions, across) => {
+    const builtOn = [...(screen ?? []), ...conditions];
+    return riskDayColumn(hass, risks, today, {
+      others: earthquakeCards(hass, risks, builtOn.length ? builtOn : undefined),
+      across,
+      conditions,
+    });
+  };
+  if (!tomorrowShown) {
+    const alone = todayColumn([], true);
+    return alone.length ? alone : earthquakeCards(hass, risks, screen);
+  }
+  const beside = todayColumn(tomorrowShown, false);
+  if (!beside.length) {
+    return [...tomorrowColumn, ...earthquakeCards(hass, risks, screen)];
+  }
   return [
-    ...todayColumn,
-    ...riskDayColumn(hass, risks, tomorrow),
-    ...(todayColumn.length ? [] : earthquakes),
+    ...beside,
+    ...tomorrowColumn,
+    ...todayColumn([{ condition: "not", conditions: tomorrowShown }], true),
   ];
 }
 

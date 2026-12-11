@@ -79,12 +79,14 @@
                 "title": "Riscos naturais de {municipality}",
                 "description": "As opções dos riscos naturais de {municipality}.",
                 "data": {
+                    "days": "Dias",
                     "warning_level": "Nível mínimo de alerta",
                     "position": "Posição dos riscos",
                     "radius": "Raio dos terremotos",
                     "heat_city": "Cidade das ondas de calor"
                 },
                 "data_description": {
+                    "days": "Os riscos de cada dia escolhido, como entidades e no painel: hoje e amanhã por padrão. Desmarcar um dia remove suas entidades.",
                     "warning_level": "O sensor binário de cada risco, hoje e amanhã, liga a partir deste nível: amarelo por padrão, o primeiro nível de alerta.",
                     "position": "Os terremotos, o perigo de avalanches e a cidade das ondas de calor mais próxima desta posição: as estações do município, ou a casa do Home Assistant.",
                     "radius": "Os terremotos dos últimos 30 dias até esta distância da posição, em km (padrão 50).",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "Hoje",
+                "tomorrow": "Amanhã"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "Alerta amarelo",

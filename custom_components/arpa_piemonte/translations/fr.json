@@ -79,12 +79,14 @@
                 "title": "Risques naturels de {municipality}",
                 "description": "Les options des risques naturels de {municipality}.",
                 "data": {
+                    "days": "Jours",
                     "warning_level": "Niveau d'alerte minimal",
                     "position": "Position des risques",
                     "radius": "Rayon des séismes",
                     "heat_city": "Ville de la canicule"
                 },
                 "data_description": {
+                    "days": "Les risques de chaque jour choisi, en entités et dans le tableau de bord : aujourd'hui et demain par défaut. Décocher un jour supprime ses entités.",
                     "warning_level": "Le capteur binaire de chaque risque, aujourd'hui et demain, s'active à partir de ce niveau : jaune par défaut, le premier niveau d'alerte.",
                     "position": "Les séismes, le danger d'avalanche et la ville de la canicule la plus proche de cette position : les stations de la commune, ou le domicile de Home Assistant.",
                     "radius": "Les séismes des 30 derniers jours à moins de cette distance de la position, en km (50 par défaut).",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "Aujourd'hui",
+                "tomorrow": "Demain"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "Alerte jaune",

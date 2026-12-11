@@ -73,6 +73,11 @@ gives the heat of the municipality: "province", the capital of its province,
 or "nearest", the nearest to the position."""
 DEFAULT_HEAT_CITY: Final = "province"
 """The capital of the province of the municipality."""
+CONF_DAYS: Final = "days"
+"""The days whose risks the municipality shows, as entities and on the
+dashboard: "today" and "tomorrow", as DPC chooses the days of a place."""
+DEFAULT_DAYS: Final = ("today", "tomorrow")
+"""Both days, as every release before the option showed them."""
 
 # Config subentry data: a station of the municipality
 SUBENTRY_STATION: Final = "station"

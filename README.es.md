@@ -133,6 +133,7 @@ entrada de un municipio vuelve a leer todas sus estaciones.
 
 | Opción | Qué hace |
 | --- | --- |
+| Días | Los días cuyos riesgos muestra el municipio, como entidades y en el panel de control: hoy y mañana (por defecto), o uno de los dos. Desmarcar un día elimina sus entidades; sin mañana, hoy ocupa todo el ancho de los riesgos en el panel de control. |
 | Nivel mínimo de alerta | El sensor binario de cada riesgo, hoy y mañana, se activa a partir de este nivel del boletín: alerta amarilla (por defecto), naranja o roja. |
 | Posición de los riesgos | De dónde se toman los terremotos, el peligro de aludes y la ciudad de la ola de calor más cercana: las estaciones del municipio (por defecto; su posición media), o la casa de Home Assistant. |
 | Radio de los terremotos | Los terremotos a menos de esta distancia de la posición, en km: 50 por defecto, como el DPC. |

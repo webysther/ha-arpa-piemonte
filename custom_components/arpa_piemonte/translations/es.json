@@ -79,12 +79,14 @@
                 "title": "Riesgos naturales de {municipality}",
                 "description": "Las opciones de los riesgos naturales de {municipality}.",
                 "data": {
+                    "days": "Días",
                     "warning_level": "Nivel mínimo de alerta",
                     "position": "Posición de los riesgos",
                     "radius": "Radio de los terremotos",
                     "heat_city": "Ciudad de la ola de calor"
                 },
                 "data_description": {
+                    "days": "Los riesgos de cada día elegido, como entidades y en el panel de control: hoy y mañana por defecto. Desmarcar un día elimina sus entidades.",
                     "warning_level": "El sensor binario de cada riesgo, hoy y mañana, se activa a partir de este nivel: amarilla por defecto, el primer nivel de alerta.",
                     "position": "Los terremotos, el peligro de aludes y la ciudad de la ola de calor más cercana a esta posición: las estaciones del municipio, o la casa de Home Assistant.",
                     "radius": "Los terremotos de los últimos 30 días dentro de esta distancia de la posición, en km (50 por defecto).",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "Hoy",
+                "tomorrow": "Mañana"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "Alerta amarilla",

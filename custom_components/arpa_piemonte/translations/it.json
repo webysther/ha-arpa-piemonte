@@ -79,12 +79,14 @@
                 "title": "Rischi naturali di {municipality}",
                 "description": "Le opzioni dei rischi naturali di {municipality}.",
                 "data": {
+                    "days": "Giorni",
                     "warning_level": "Livello minimo di allerta",
                     "position": "Posizione dei rischi",
                     "radius": "Raggio dei terremoti",
                     "heat_city": "Città delle ondate di calore"
                 },
                 "data_description": {
+                    "days": "I rischi di ogni giorno scelto, come entità e nella plancia: oggi e domani per impostazione predefinita. Togliere un giorno ne rimuove le entità.",
                     "warning_level": "Il sensore binario di ogni rischio, oggi e domani, si accende da questo livello in su: gialla per impostazione predefinita, il primo livello di allerta.",
                     "position": "I terremoti, il pericolo valanghe e la città delle ondate di calore più vicina a questa posizione: le stazioni del comune, o la casa di Home Assistant.",
                     "radius": "I terremoti degli ultimi 30 giorni entro questa distanza dalla posizione, in km (predefinito 50).",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "Oggi",
+                "tomorrow": "Domani"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "Allerta gialla",

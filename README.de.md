@@ -135,6 +135,7 @@ konfigurieren** am Eintrag einer Gemeinde liest alle ihre Stationen neu ein.
 
 | Option | Was sie bewirkt |
 | --- | --- |
+| Tage | Die Tage, deren Risiken die Gemeinde zeigt, als Entitäten und im Dashboard: heute und morgen (Standard) oder einer davon. Wird ein Tag abgewählt, werden seine Entitäten entfernt; ohne morgen nimmt heute im Dashboard die ganze Breite der Risiken ein. |
 | Mindestwarnstufe | Der Binärsensor jedes Risikos, heute und morgen, schaltet ab dieser Stufe des Bulletins ein: Gelbe Warnung (Standard), Orange Warnung oder Rote Warnung. |
 | Position der Naturgefahren | Wo die Erdbeben, die Lawinengefahr und die nächstgelegene Hitzewellen-Stadt bestimmt werden: die Stationen der Gemeinde (Standard; ihre mittlere Position) oder das Zuhause von Home Assistant. |
 | Radius der Erdbeben | Die Erdbeben innerhalb dieser Entfernung von der Position, in km: standardmäßig 50, wie beim DPC. |

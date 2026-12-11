@@ -5,7 +5,8 @@ risk on the day the alert bulletin is issued and on the next one, the danger
 now, and the operational phase the municipality declared. The entities show
 the risks of today and tomorrow in Italy: the bulletin is issued around 13:00,
 so in the morning its first day is yesterday, today is its second, and
-tomorrow is not known until the next bulletin.
+tomorrow is not known until the next bulletin. The options choose which of
+the two days have entities.
 
 The earthquakes, the avalanches and the nearest heat-wave city are those of a
 position: the stations of the municipality, or the home of Home Assistant, as
@@ -34,10 +35,12 @@ from aioarpapiemonte import (
 from aioarpapiemonte.urls import municipality_alerts_url
 
 from .const import (
+    CONF_DAYS,
     CONF_HEAT_CITY,
     CONF_POSITION,
     CONF_RADIUS,
     CONF_WARNING_LEVEL,
+    DEFAULT_DAYS,
     DEFAULT_HEAT_CITY,
     DEFAULT_POSITION,
     DEFAULT_RADIUS,
@@ -56,6 +59,11 @@ class RiskDay(StrEnum):
     def date(self, today: date) -> date:
         """Return the date of the day, from the date of today in Italy."""
         return today + timedelta(days=list(RiskDay).index(self))
+
+    @classmethod
+    def of_key(cls, key: str) -> RiskDay | None:
+        """Return the day the key of an entity ends with: none for every day."""
+        return next((day for day in cls if key.endswith(f"_{day}")), None)
 
 
 class PositionChoice(StrEnum):
@@ -149,6 +157,16 @@ def heat_city_choice(options: Mapping[str, Any]) -> HeatCityChoice:
     return HeatCityChoice(
         chosen if chosen in set(HeatCityChoice) else DEFAULT_HEAT_CITY
     )
+
+
+def risk_days(options: Mapping[str, Any]) -> tuple[RiskDay, ...]:
+    """Return the days the options show, in order; both without the option.
+
+    No day is a choice too: the municipality keeps the risks that have no day,
+    as the danger now, the operational phase and the earthquakes.
+    """
+    chosen = options.get(CONF_DAYS, DEFAULT_DAYS)
+    return tuple(day for day in RiskDay if day in chosen)
 
 
 def radius_km(options: Mapping[str, Any]) -> float:

@@ -79,12 +79,14 @@
                 "title": "{municipality} 的自然风险",
                 "description": "{municipality} 自然风险的选项。",
                 "data": {
+                    "days": "日期",
                     "warning_level": "最低预警级别",
                     "position": "风险位置",
                     "radius": "地震半径",
                     "heat_city": "热浪公报城市"
                 },
                 "data_description": {
+                    "days": "所选每一天的风险，作为实体并显示在仪表板上：默认为今天和明天。取消勾选某一天会移除其实体。",
                     "warning_level": "每种风险今天和明天的二元传感器从此级别起开启：默认为黄色，即第一级预警。",
                     "position": "地震、雪崩危险和最近的热浪公报城市均以此位置为准：市镇的站点，或 Home Assistant 的“家”。",
                     "radius": "距该位置此距离内最近 30 天的地震，单位为公里（默认 50）。",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "今天",
+                "tomorrow": "明天"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "黄色预警",

@@ -79,12 +79,14 @@
                 "title": "Rreziqet natyrore në {municipality}",
                 "description": "Opsionet e rreziqeve natyrore në {municipality}.",
                 "data": {
+                    "days": "Ditët",
                     "warning_level": "Niveli minimal i paralajmërimit",
                     "position": "Pozicioni i rreziqeve",
                     "radius": "Rrezja e tërmeteve",
                     "heat_city": "Qyteti i valës së nxehtë"
                 },
                 "data_description": {
+                    "days": "Rreziqet e çdo dite të zgjedhur, si entitete dhe në panel: parazgjedhja është sot dhe nesër. Heqja e një dite heq entitetet e saj.",
                     "warning_level": "Sensori binar i çdo rreziku, sot dhe nesër, ndizet nga ky nivel e lart: parazgjedhja është paralajmërimi i verdhë, niveli i parë i paralajmërimit.",
                     "position": "Tërmetet, rrezikshmëria nga ortekët dhe qyteti më i afërt i valës së nxehtë për këtë pozicion: stacionet e komunës ose shtëpia në Home Assistant.",
                     "radius": "Tërmetet e 30 ditëve të fundit brenda kësaj largësie nga pozicioni, në km (parazgjedhja 50).",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "Sot",
+                "tomorrow": "Nesër"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "Paralajmërim i verdhë",

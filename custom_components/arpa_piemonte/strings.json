@@ -79,12 +79,14 @@
                 "title": "Natural risks of {municipality}",
                 "description": "The options of the natural risks of {municipality}.",
                 "data": {
+                    "days": "Days",
                     "warning_level": "Minimum level of warning",
                     "position": "Position of the risks",
                     "radius": "Radius of the earthquakes",
                     "heat_city": "Heat-wave city"
                 },
                 "data_description": {
+                    "days": "The risks of each chosen day, as entities and on the dashboard: today and tomorrow by default. Unchecking a day removes its entities.",
                     "warning_level": "The binary sensor of each risk, today and tomorrow, turns on from this level up: yellow by default, the first level of alert.",
                     "position": "The earthquakes, the avalanche danger and the nearest heat-wave city of this position: the stations of the municipality, or the home of Home Assistant.",
                     "radius": "The earthquakes of the last 30 days within this distance of the position, in km (default 50).",
@@ -94,6 +96,12 @@
         }
     },
     "selector": {
+        "days": {
+            "options": {
+                "today": "Today",
+                "tomorrow": "Tomorrow"
+            }
+        },
         "warning_level": {
             "options": {
                 "yellow": "Yellow alert",
